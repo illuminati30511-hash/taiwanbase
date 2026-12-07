@@ -24,6 +24,13 @@
 - 交易後查得測試庫 Auth 帳號 0、邀請碼 0、申請 0、停用的 public 自訂觸發器 0。
 - 仍待以正式 Auth API 和測試網址驗收實際寄信、確認連結、登入及密碼重設。隔離庫需設定測試收件信箱、回站網址及必要的測試設定。備份還原和實機驗收另待執行。
 
+## 2026-12-08 本機驗收頁與 Auth 連線
+
+- 已於本機啟動隔離預覽 `http://127.0.0.1:4173/`。驗證 `/?auth=recovery` 回 HTTP 200、只含 staging 專案 ID，並通過 JavaScript 語法檢查。預覽採用 Turnstile 測試 sitekey。
+- 在隔離資料庫補上 development、允許註冊及要求 Email 驗證三個測試設定。使用隔離 publishable key 呼叫 Auth 健康、Auth 設定和公開設定 API 均回 200。Auth 回應確認 Email 已啟用且未自動確認信箱。
+- 以不存在的測試帳號呼叫密碼登入，收到 HTTP 400 和 `invalid_credentials`，沒有建立工作階段。
+- 真實寄件與重設待指定可收信的測試地址，並核對隔離 Supabase 的 Site URL／Redirect URLs 與 CAPTCHA 設定。備份還原及 iPhone 實機驗收仍待執行。
+
 ## 整合結果
 
 - 驗收分支從 PR #8 的選單版本 `c57f3f4` 開始，納入 PR #4 的 Email 確認轉址、Turnstile 忘記密碼與密碼重設。
