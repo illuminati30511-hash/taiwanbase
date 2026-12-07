@@ -10,6 +10,13 @@
 - 驗收版 `f35d7a4` 的內嵌 JavaScript 重新通過語法檢查。首頁仍指向正式 Supabase，尚不可用它送出測試註冊。接上隔離端點後，才開始帳號、寄信與瀏覽器驗收。
 - 本機可執行 Node 和 Git，未找到 Docker、Supabase CLI、psql 或 pg_dump。本輪沒有執行正式資料庫寫入、正式合併、部署或購買服務。
 
+## 2026-12-08 正式庫唯讀盤點
+
+- 正式庫：public 有 31 張表、81 個索引、194 個約束、18 條 RLS 政策及 127 個常式；auth.users 有 4 個自訂觸發器。隔離庫對應項目均為零。
+- 會員相關 RLS 政策數：profiles 2、membership_applications 3、invite_codes 2、invite_redemptions 1。
+- pg_dump 的密碼驗證尚未通過。已改走 Supabase 連線查詢系統目錄，沒有讀取會員資料列或寫入資料庫。
+- 這份證據是結構盤點。仍需取得並核對可重建的結構、權限及觸發器定義，在隔離庫套用後才能執行註冊與重設驗收。
+
 ## 整合結果
 
 - 驗收分支從 PR #8 的選單版本 `c57f3f4` 開始，納入 PR #4 的 Email 確認轉址、Turnstile 忘記密碼與密碼重設。
