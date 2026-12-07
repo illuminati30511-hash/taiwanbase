@@ -2,6 +2,14 @@
 
 日期：2026-12-06（台灣）
 
+## 2026-12-07 資源盤點與實測證據
+
+- 隔離專案 `taiwanbase-r9-staging` 已可存取且健康；public 表 0 張、migration 紀錄 0 筆。
+- 隔離 SQL 查詢結果：`has_profiles=false`、`has_invite_codes=false`、`has_applications=false`、`custom_auth_user_triggers=0`。
+- 正式資料庫唯讀查到八筆 migration。GitHub 第一筆 `20261204153917_community_content.sql` 已引用 `public.profiles`，沒有先建立它。需準備並核對基礎 schema、權限與自訂 Auth 觸發器，才能初始化隔離專案。
+- 驗收版 `f35d7a4` 的內嵌 JavaScript 重新通過語法檢查。首頁仍指向正式 Supabase，尚不可用它送出測試註冊。接上隔離端點後，才開始帳號、寄信與瀏覽器驗收。
+- 本機可執行 Node 和 Git，未找到 Docker、Supabase CLI、psql 或 pg_dump。本輪沒有執行正式資料庫寫入、正式合併、部署或購買服務。
+
 ## 整合結果
 
 - 驗收分支從 PR #8 的選單版本 `c57f3f4` 開始，納入 PR #4 的 Email 確認轉址、Turnstile 忘記密碼與密碼重設。
