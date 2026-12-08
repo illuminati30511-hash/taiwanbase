@@ -460,6 +460,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 #communityForm label {display:block;margin-top:12px}
 
 .brand{text-decoration:none}
+.brand-tagline{display:none}
 .brand:hover>span:first-of-type,.brand:focus-visible>span:first-of-type{text-decoration:underline;text-underline-offset:4px}
 .workspace #chatToggle{position:absolute;z-index:5;top:8px;right:8px;width:36px;height:36px}
 .workspace .chat-panel .panel-head{padding-right:54px;min-height:50px}
@@ -482,10 +483,27 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .history-events time{color:var(--section)}
 @media(max-width:560px){.history-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
-  .workspace #chatToggle{top:auto;bottom:5px;right:10px;width:44px;height:44px}
-  .workspace .chat-panel{padding-bottom:52px;min-height:min(120px,60%)}
-  .workspace .chat-panel .panel-head{padding-right:10px}
-  .workspace.chat-collapsed .stage{margin-bottom:54px}
+  .topbar .brand {flex-direction:column;align-items:flex-start;gap:2px;min-width:0;letter-spacing:.08em}
+  .topbar .brand-logo {display:none}
+  .topbar .brand-tagline {display:block;color:var(--subtitle);font-size:10px;font-weight:400;letter-spacing:0}
+  .ticker {height:31px}
+  .stage-heading,.stage-center,.stage-footer {display:none}
+  .stage .backdrop {inset:8px 10px}
+  .stage .live-player {inset:96px 10px 8px}
+  .backdrop-card figcaption {line-height:1.4}
+  .workspace {--mobile-footer-height:calc(108px + env(safe-area-inset-bottom,0px));bottom:var(--mobile-footer-height)}
+  .workspace #chatToggle {position:fixed;z-index:21;top:auto;right:10px;
+    bottom:calc(var(--mobile-footer-height) - 49px);width:44px;height:44px}
+  .bottom-bar .bottom-center {padding-right:52px}
+  .workspace .chat-panel {flex:0 0 clamp(132px,43%,320px);min-height:0}
+  .workspace .chat-panel .panel-head {min-height:0;padding:7px 10px}
+  .chat-panel .panel-head .section-title {font-size:14px;line-height:1.2}
+  .chat-panel .panel-head .kicker {display:none}
+  .chat-panel .chat-list {padding:2px 8px}
+  .chat-panel .chat-item {padding:6px 4px}
+  .chat-panel .chat-meta {font-size:10px;line-height:1.25;margin-bottom:3px}
+  .chat-panel .chat-message {font-size:12px;line-height:1.45}
+  .chat-panel .chat-actions {margin-top:2px;gap:6px}
 }
 @media(max-width:420px){
   .theme-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -503,6 +521,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
     <div class="brand-logo" aria-hidden="true"></div>
     <span>台派基地</span>
     <span class="muted small">TAIWAN BASE · R9 測試版</span>
+    <span class="brand-tagline">讓理念聚集，讓行動發生。</span>
   </a>
   <div class="top-status">
     <span class="status-dot"></span>
