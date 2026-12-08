@@ -141,8 +141,6 @@ hr {border:0;border-top:1px solid var(--line);margin:15px 0}
 .backdrop-card figcaption a {color:#244957}
 .backdrop-card figcaption time {font-size:11px;color:#495d66}
 .stage.has-backdrop-card .stage-center,.stage.has-backdrop-card .stage-footer {visibility:hidden}
-.stage.backdrop-intermission .stage-center,.stage.backdrop-intermission .stage-footer {visibility:visible}
-.stage.backdrop-intermission .backdrop-card {visibility:hidden}
 @media(max-width:760px){
   .backdrop {inset:96px 10px 8px}
   .backdrop-card figcaption {padding:6px 9px;font-size:11px;max-height:76px}
@@ -459,6 +457,37 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .ticker-announcement {background:transparent;border:0;padding:0;color:inherit}
 .community-card p {white-space:pre-wrap;overflow-wrap:anywhere}
 #communityForm label {display:block;margin-top:12px}
+
+.brand{text-decoration:none}
+.brand:hover>span:first-of-type,.brand:focus-visible>span:first-of-type{text-decoration:underline;text-underline-offset:4px}
+.workspace #chatToggle{position:absolute;z-index:5;top:8px;right:8px;width:36px;height:36px}
+.workspace .chat-panel .panel-head{padding-right:54px;min-height:50px}
+.workspace.chat-collapsed .chat-panel{display:none}
+.workspace.chat-collapsed{grid-template-columns:minmax(0,1fr)}
+.theme-options{display:grid;gap:6px;margin:12px 0}
+.theme-devices{grid-template-columns:repeat(2,minmax(0,1fr))}
+.theme-presets{grid-template-columns:repeat(5,minmax(0,1fr))}
+.theme-options button{min-height:44px;padding:6px;border-radius:5px}
+.theme-options button[aria-pressed="true"]{border-color:var(--section-line);background:var(--news-bg)}
+.theme-swatch{display:block;width:22px;height:8px;margin:0 auto 5px;border-radius:6px;background:var(--swatch)}
+.theme-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.theme-colors .theme-color-row{gap:4px;margin:0;padding:4px 7px;border:1px solid var(--line);border-radius:5px}
+.theme-colors .theme-color-row input{width:38px;min-width:35px}
+.history-decade{border:1px solid var(--line);border-radius:6px;margin:8px 0}
+.history-decade summary{cursor:pointer;padding:12px}
+.history-decade ul{margin:0 12px 12px;padding-left:24px}
+.history-decade li{padding:6px 0}
+.history-decade time{color:var(--section)}
+@media(max-width:760px){
+  .workspace #chatToggle{top:auto;bottom:5px;right:10px;width:44px;height:44px}
+  .workspace .chat-panel{padding-bottom:52px;min-height:min(120px,60%)}
+  .workspace .chat-panel .panel-head{padding-right:10px}
+  .workspace.chat-collapsed .stage{margin-bottom:54px}
+}
+@media(max-width:420px){
+  .theme-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .theme-colors .theme-color-row label{font-size:12px}
+}
 </style>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <style>#authCaptcha{max-width:100%;margin:12px 0} #authCaptchaStatus{overflow-wrap:anywhere} .form-actions button:disabled{opacity:.45;cursor:not-allowed}</style>
@@ -467,11 +496,11 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 <body>
 
 <header class="topbar">
-  <div class="brand">
+  <a class="brand" href="https://www.threads.com/@taiwanbase?igshid=NTc4MTIwNjQ2YQ==" target="_blank" rel="noopener noreferrer" aria-label="台派基地 Threads（另開分頁）">
     <div class="brand-logo" aria-hidden="true"></div>
     <span>台派基地</span>
     <span class="muted small">TAIWAN BASE · R9 測試版</span>
-  </div>
+  </a>
   <div class="top-status">
     <span class="status-dot"></span>
     <span id="systemStatus">基地系統運作中</span>
@@ -523,13 +552,13 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
     </div>
   </section>
 
-  <aside class="chat-panel">
+  <button class="chat-toggle" id="chatToggle" onclick="toggleChatPanel()" aria-label="收合即時留言" aria-controls="liveChatPanel" aria-expanded="true">&gt;</button>
+  <aside class="chat-panel" id="liveChatPanel">
     <div class="panel-head">
       <div>
         <div class="section-title">即時留言</div>
         <div class="kicker">Community Live Board</div>
       </div>
-      <button class="chat-toggle" id="chatToggle" onclick="toggleChatPanel()" aria-label="收合即時留言" aria-expanded="true">&gt;</button>
     </div>
 
     <div class="chat-list" id="chatList">
@@ -710,6 +739,8 @@ function triggerBurst(button) {
 /* Supabase */
 let communityAuthReady = Promise.resolve();
 
+let recoveryUserId = null;
+
 function initSupabase() {
   if (!window.supabase || !SUPABASE_ANON_KEY ||
       SUPABASE_ANON_KEY.includes("請在這裡")) {
@@ -729,8 +760,9 @@ function initSupabase() {
     // INITIAL_SESSION supplies the initial identity; avoid competing getSession reads.
     let resolveCommunityAuth;
     communityAuthReady = new Promise(resolve => { resolveCommunityAuth = resolve; });
-    supabaseClient.auth.onAuthStateChange((_event,session) => {
+    supabaseClient.auth.onAuthStateChange((event,session) => {
       const changed = adoptIdentity(session?.user || null);
+      if (event === "PASSWORD_RECOVERY" && session?.user) recoveryUserId = session.user.id;
       const epoch = identityEpoch;
       setTimeout(async () => {
         if (epoch !== identityEpoch) return;
@@ -740,6 +772,11 @@ function initSupabase() {
           updateAuthStatus();
         } finally {
           if (epoch === identityEpoch) resolveCommunityAuth();
+        }
+        if (event === "PASSWORD_RECOVERY" && recoveryUserId) openPasswordReset();
+        if (event === "INITIAL_SESSION" && !session && new URL(location.href).searchParams.get("auth") === "recovery") {
+          clearRecoveryMarker();
+          if (!recoveryUserId) showToast("重設連結已失效，請重新申請。");
         }
         if (changed) await refreshReactions();
       }, 0);
@@ -758,6 +795,7 @@ function adoptIdentity(user) {
   const changed = (currentUser?.id || null) !== (user?.id || null);
   currentUser = user;
   if (!changed) return false;
+  recoveryUserId = null;
   identityEpoch++; profileGeneration++;
   currentProfile = null; managementPermissions = new Set();
   reactionState.clear();
@@ -1132,7 +1170,7 @@ let authWidget = null, authToken = "", authBusy = false, authGeneration = 0;
 function authControls(message) {
   const status = $("authCaptchaStatus");
   if(status && message !== undefined) status.textContent = message;
-  for(const id of ["authLoginButton","authRegisterButton"]) {
+  for(const id of ["authLoginButton","authRegisterButton","authRecoveryButton","authResendButton"]) {
     const button = $(id); if(button) button.disabled = authBusy || !authToken || (id === "authRegisterButton" && !settingOn("registration_enabled"));
   }
 }
@@ -1172,8 +1210,91 @@ function finishAuthAttempt() {
   if($("authCaptcha") && $("modalBg").classList.contains("open")) mountAuthCaptcha();
 }
 
+async function resendSignupConfirmation() {
+  if (!backendReady() || authBusy) return;
+  const input = $("authEmail");
+  const email = input.value.trim();
+  if (!email || !input.checkValidity()) return showToast("請輸入有效的 Email。");
+  const captchaToken = beginAuthAttempt();
+  if (!captchaToken) return;
+  try {
+    const {error} = await supabaseClient.auth.resend({
+      type:"signup", email, options:{captchaToken,emailRedirectTo:new URL("/",location.origin).href}
+    });
+    if (!input.isConnected) return;
+    if (error?.status === 429) return showToast("寄送請求過於頻繁，請稍後重試。");
+    if (error && error.status !== 404) return showToast("目前無法重寄，請重新驗證後再試。");
+    showToast("若此帳號尚未驗證，請留意收件匣與垃圾郵件。");
+  } catch {
+    if (input.isConnected) showToast("目前無法重寄，請稍後再試。");
+  } finally {
+    finishAuthAttempt();
+  }
+}
+
+function clearRecoveryMarker() {
+  const url = new URL(location.href);
+  if (url.searchParams.get("auth") !== "recovery") return;
+  url.searchParams.delete("auth");
+  history.replaceState(history.state,"",url);
+}
+
+function openForgotPassword() {
+  if (!backendReady() || authBusy) return;
+  const priorEmail = $("authEmail")?.value.trim() || "";
+  openModal("忘記密碼",'<form id="authRecoveryForm"><label for="authRecoveryEmail">會員 Email</label><input id="authRecoveryEmail" type="email" autocomplete="email" required><div id="authCaptcha"></div><p id="authCaptchaStatus" class="muted small" role="status"></p><div class="form-actions"><button id="authRecoveryButton" class="primary" disabled>寄送重設連結</button></div></form>');
+  $("authRecoveryEmail").value = priorEmail;
+  mountAuthCaptcha();
+  $("authRecoveryForm").onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const email = $("authRecoveryEmail").value.trim();
+    const captchaToken = beginAuthAttempt();
+    if (!captchaToken) return;
+    try {
+      const {error} = await supabaseClient.auth.resetPasswordForEmail(email,{
+        captchaToken, redirectTo:new URL("/?auth=recovery",location.origin).href
+      });
+      if (!form.isConnected) return;
+      if (error?.status === 429) return showToast("寄送請求過於頻繁，請稍後重試。");
+      if (error && error.status !== 404) return showToast("目前無法寄送，請重新驗證後再試。");
+      openModal("忘記密碼",'<p role="status">如果此 Email 可以重設密碼，你會收到重設連結。請檢查收件匣與垃圾郵件。</p>');
+    } catch {
+      if (form.isConnected) showToast("目前無法寄送，請稍後再試。");
+    } finally {
+      finishAuthAttempt();
+    }
+  };
+}
+
+function openPasswordReset() {
+  if (!currentUser || recoveryUserId !== currentUser.id) return;
+  clearRecoveryMarker();
+  closeDrawer();
+  openModal("設定新密碼",'<form id="newPasswordForm"><label for="newPassword">新密碼</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required><label for="confirmNewPassword">再次輸入新密碼</label><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" required><div class="form-actions"><button id="savePassword" class="primary">更新密碼</button></div></form>');
+  $("newPasswordForm").onsubmit = event => {
+    event.preventDefault();
+    runAction($("savePassword"),async()=>{
+      const uid = currentUser?.id;
+      if (!uid || recoveryUserId !== uid) throw Error("請重新申請密碼重設連結。");
+      const password = $("newPassword").value;
+      if (password.length < 8 || password !== $("confirmNewPassword").value) {
+        throw Error("請輸入至少 8 個字元，並確認兩次密碼相同。");
+      }
+      const {error} = await supabaseClient.auth.updateUser({password});
+      if (error) throw Error("密碼更新失敗，請確認新密碼符合規定，或重新申請重設連結。");
+      if (currentUser?.id !== uid) return;
+      recoveryUserId = null;
+      closeModal();
+      showToast("密碼已更新。");
+    });
+  };
+}
+
 /* 會員登入 */
 function openAuth() {
+  if (recoveryUserId && currentUser?.id === recoveryUserId) return openPasswordReset();
+
   if (currentUser) {
     closeDrawer();
     openModal("會員帳號",`
@@ -1186,13 +1307,16 @@ function openAuth() {
 
   closeDrawer();
   openModal("會員登入／註冊",`
-    <div class="notice">${betaMode()?"公測採 Email＋密碼註冊，不需邀請碼。":"台派基地採 Email＋密碼登入。正式註冊需要邀請碼。"}</div>
-    <div class="form-group"><label>Email</label><input id="authEmail" type="email" placeholder="輸入電子郵件"></div>
+    <div class="notice">${betaMode()?"公測採 Email＋密碼註冊，不需邀請碼。":"首次註冊需有邀請碼。請使用 Email 與密碼建立帳號。"}</div>
+    <p>需要正式會員邀請碼？<a href="https://www.threads.com/@taiwanbase?igshid=NTc4MTIwNjQ2YQ==" target="_blank" rel="noopener noreferrer">私訊台派基地 Threads @taiwanbase</a>。</p>
+    <div class="form-group"><label for="authEmail">Email</label><input id="authEmail" type="email" placeholder="輸入電子郵件"></div>
     <div class="form-group"><label>密碼</label><input id="authPassword" type="password" placeholder="至少 8 個字元"></div>
     <div class="form-group"><label>暱稱（新會員）</label><input id="authDisplayName" maxlength="20"></div>${betaMode()?"":'<div class="form-group"><label>邀請碼</label><input id="authInvite" placeholder="輸入管理員核發的邀請碼"></div>'}
     <div id="authCaptcha"></div><p id="authCaptchaStatus" class="muted small" role="status"></p>
     <div class="form-actions">
       <button id="authLoginButton" disabled onclick="signIn()">登入</button>
+      <button type="button" onclick="openForgotPassword()">忘記密碼</button>
+      <button type="button" id="authResendButton" disabled onclick="resendSignupConfirmation()">重寄確認信</button>
       <button id="authRegisterButton" disabled class="primary" onclick="signUp()">註冊會員</button>
     </div>
     <p class="muted small">${betaMode()?"公測會員不具正式會員或管理資格。":"既有會員登入不需填寫邀請碼。"}</p>
@@ -1251,6 +1375,7 @@ async function signUp() {
       password,
       options: {
         captchaToken,
+        emailRedirectTo: new URL("/",location.origin).href,
         data: {
           display_name: displayName,
           ...(beta ? {} : {invite_code: invite})
@@ -1426,27 +1551,136 @@ function openModule(module) {
     history:{
       title:"台灣歷史資料",
       body:`
-        <p>從二二八事件到首次總統直選，循著檔案與史料認識台灣的民主路。</p>
-        <article class="feature-card">
-          <h3><time datetime="1947-02-28">1947 年 2 月 28 日</time>｜二二八事件</h3>
-          <p>台北的緝菸衝突引發抗議，消息經廣播傳向各地。事件處理委員會提出政治改革要求，隨後政府派兵鎮壓。</p>
-          <a href="https://www.228.org.tw/exhibitions/regular/2021-06-25" target="_blank" rel="noopener noreferrer">二二八事件紀念基金會常設展</a>
-        </article>
-        <article class="feature-card">
-          <h3><time datetime="1980-03-18">1980 年 3 月 18 日</time>｜美麗島大審開庭</h3>
-          <p>美麗島事件後，軍法審判在景美看守所展開。法庭開放旁聽，媒體報導讓社會看見被告與辯護律師的主張。</p>
-          <a href="https://tcmb.culture.tw/zh-tw/detail?id=301972&amp;indexCode=Culture_Object" target="_blank" rel="noopener noreferrer">國家文化記憶庫軍法處第一法庭紀錄</a>
-        </article>
-        <article class="feature-card">
-          <h3><time datetime="1987-07-15">1987 年 7 月 15 日</time>｜台灣解嚴</h3>
-          <p>在民間持續爭取解嚴後，台灣的戒嚴令自這天零時解除。金門與馬祖後來於 1992 年 11 月 7 日解嚴。</p>
-          <a href="https://art.archives.gov.tw/tw/art/1586.html" target="_blank" rel="noopener noreferrer">國家發展委員會檔案管理局解嚴檔案</a>
-        </article>
-        <article class="feature-card">
+        <p>點選十年區間，查閱台灣的政治、社會、產業與文化紀事。</p>
+        <p>延伸閱讀 <a href="https://historytimeline.hle.com.tw/" target="_blank" rel="noopener noreferrer">台灣歷史年表</a> · <a href="https://www.nmth.gov.tw/" target="_blank" rel="noopener noreferrer">台灣歷史概覽</a></p>
+        <details class="history-decade"><summary>1620 年以前</summary><ul><li>長濱文化、大坌坑文化、卑南文化與十三行文化的遺址，記錄不同時期的人群生活。</li></ul></details>
+        <details class="history-decade"><summary>2020–2029 年（1 則）</summary>
+          <ul><li><time datetime="2024">2024</time>　花蓮四月三日地震</li></ul>
+        </details>
+        <details class="history-decade"><summary>2010–2019 年（2 則）</summary>
+          <ul><li><time datetime="2014">2014</time>　太陽花運動</li>
+            <li><time datetime="2019">2019</time>　同性婚姻登記開放</li></ul>
+        </details>
+        <details class="history-decade"><summary>2000–2009 年（4 則）</summary>
+          <ul><li><time datetime="2000">2000</time>　首次政黨輪替</li>
+            <li><time datetime="2002">2002</time>　台灣加入世界貿易組織</li>
+            <li><time datetime="2007">2007</time>　台灣高鐵通車</li>
+            <li><time datetime="2009">2009</time>　莫拉克颱風重創台灣</li></ul>
+        </details>
+        <details class="history-decade"><summary>1990–1999 年（5 則）</summary>
+          <ul><li><time datetime="1990">1990</time>　野百合學運</li>
+            <li><time datetime="1992">1992</time>　立法院首次全面改選</li>
+            <li><time datetime="1995">1995</time>　全民健康保險開辦</li>
+            <li><article class="feature-card">
           <h3><time datetime="1996-03-23">1996 年 3 月 23 日</time>｜首次總統直選</h3>
           <p>台灣選民首次透過一人一票直接選出總統與副總統。</p>
           <a href="https://www.th.gov.tw/Epaper_Content/238/9126/" target="_blank" rel="noopener noreferrer">國史館臺灣文獻館總統直選史料</a>
-        </article>`
+        </article></li>
+            <li><time datetime="1999">1999</time>　九二一地震</li></ul>
+        </details>
+        <details class="history-decade"><summary>1980–1989 年（4 則）</summary>
+          <ul><li><article class="feature-card">
+          <h3><time datetime="1980-03-18">1980 年 3 月 18 日</time>｜美麗島大審開庭</h3>
+          <p>美麗島事件後，軍法審判在景美看守所展開。法庭開放旁聽，媒體報導讓社會看見被告與辯護律師的主張。</p>
+          <a href="https://tcmb.culture.tw/zh-tw/detail?id=301972&amp;indexCode=Culture_Object" target="_blank" rel="noopener noreferrer">國家文化記憶庫軍法處第一法庭紀錄</a>
+        </article></li>
+            <li><time datetime="1986">1986</time>　民主進步黨成立</li>
+            <li><time datetime="1987">1987</time>　台積電成立</li>
+            <li><article class="feature-card">
+          <h3><time datetime="1987-07-15">1987 年 7 月 15 日</time>｜台灣解嚴</h3>
+          <p>在民間持續爭取解嚴後，台灣的戒嚴令自這天零時解除。金門與馬祖後來於 1992 年 11 月 7 日解嚴。</p>
+          <a href="https://art.archives.gov.tw/tw/art/1586.html" target="_blank" rel="noopener noreferrer">國家發展委員會檔案管理局解嚴檔案</a>
+        </article></li></ul>
+        </details>
+        <details class="history-decade"><summary>1970–1979 年（2 則）</summary>
+          <ul><li><time datetime="1971">1971</time>　聯合國大會通過第 2758 號決議</li>
+            <li><time datetime="1979">1979</time>　美麗島事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1960–1969 年（2 則）</summary>
+          <ul><li><time datetime="1960">1960</time>　《自由中國》發行人雷震被捕</li>
+            <li><time datetime="1966">1966</time>　高雄加工出口區成立</li></ul>
+        </details>
+        <details class="history-decade"><summary>1950–1959 年（2 則）</summary>
+          <ul><li><time datetime="1953">1953</time>　耕者有其田政策實施</li>
+            <li><time datetime="1958">1958</time>　八二三砲戰</li></ul>
+        </details>
+        <details class="history-decade"><summary>1940–1949 年（3 則）</summary>
+          <ul><li><time datetime="1945">1945</time>　日本投降，國民政府接收台灣</li>
+            <li><article class="feature-card">
+          <h3><time datetime="1947-02-28">1947 年 2 月 28 日</time>｜二二八事件</h3>
+          <p>台北的緝菸衝突引發抗議，消息經廣播傳向各地。事件處理委員會提出政治改革要求，隨後政府派兵鎮壓。</p>
+          <a href="https://www.228.org.tw/exhibitions/regular/2021-06-25" target="_blank" rel="noopener noreferrer">二二八事件紀念基金會常設展</a>
+        </article></li>
+            <li><time datetime="1949">1949</time>　台灣省戒嚴令生效</li></ul>
+        </details>
+        <details class="history-decade"><summary>1930–1939 年（2 則）</summary>
+          <ul><li><time datetime="1930">1930</time>　霧社事件</li>
+            <li><time datetime="1935">1935</time>　台灣博覽會在台北開幕</li></ul>
+        </details>
+        <details class="history-decade"><summary>1920–1929 年（1 則）</summary>
+          <ul><li><time datetime="1921">1921</time>　台灣文化協會成立</li></ul>
+        </details>
+        <details class="history-decade"><summary>1910–1919 年（1 則）</summary>
+          <ul><li><time datetime="1915">1915</time>　西來庵事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1900–1909 年（3 則）</summary>
+          <ul><li><time datetime="1901">1901</time>　設置專賣局</li>
+            <li><time datetime="1905">1905</time>　首次全台人口普查</li>
+            <li><time datetime="1908">1908</time>　基隆至高雄縱貫鐵路通車</li></ul>
+        </details>
+        <details class="history-decade"><summary>1890–1899 年（3 則）</summary>
+          <ul><li><time datetime="1895">1895</time>　《馬關條約》簽訂與台灣民主國成立</li>
+            <li><time datetime="1898">1898</time>　首次大規模土地測量</li>
+            <li><time datetime="1899">1899</time>　台灣銀行成立</li></ul>
+        </details>
+        <details class="history-decade"><summary>1880–1889 年（2 則）</summary>
+          <ul><li><time datetime="1884">1884</time>　清法戰爭波及台灣</li>
+            <li><time datetime="1885">1885</time>　清廷下令台灣建省</li></ul>
+        </details>
+        <details class="history-decade"><summary>1870–1879 年（2 則）</summary>
+          <ul><li><time datetime="1872">1872</time>　馬偕抵台傳教</li>
+            <li><time datetime="1874">1874</time>　牡丹社事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1860–1869 年（2 則）</summary>
+          <ul><li><time datetime="1862">1862</time>　戴潮春事件爆發</li>
+            <li><time datetime="1865">1865</time>　馬雅各在台灣行醫與傳教</li></ul>
+        </details>
+        <details class="history-decade"><summary>1780–1789 年（1 則）</summary>
+          <ul><li><time datetime="1786">1786</time>　林爽文事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1760–1769 年（1 則）</summary>
+          <ul><li><time datetime="1762">1762</time>　瑠公圳完工</li></ul>
+        </details>
+        <details class="history-decade"><summary>1730–1739 年（1 則）</summary>
+          <ul><li><time datetime="1731">1731</time>　大甲西社事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1720–1729 年（1 則）</summary>
+          <ul><li><time datetime="1721">1721</time>　朱一貴事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1710–1719 年（1 則）</summary>
+          <ul><li><time datetime="1719">1719</time>　八堡圳完工</li></ul>
+        </details>
+        <details class="history-decade"><summary>1680–1689 年（2 則）</summary>
+          <ul><li><time datetime="1683">1683</time>　施琅率清軍攻取澎湖</li>
+            <li><time datetime="1684">1684</time>　清廷設台灣府</li></ul>
+        </details>
+        <details class="history-decade"><summary>1660–1669 年（2 則）</summary>
+          <ul><li><time datetime="1661">1661</time>　鄭成功率軍登陸台灣</li>
+            <li><time datetime="1662">1662</time>　荷蘭東印度公司退出大員</li></ul>
+        </details>
+        <details class="history-decade"><summary>1650–1659 年（1 則）</summary>
+          <ul><li><time datetime="1652">1652</time>　郭懷一事件</li></ul>
+        </details>
+        <details class="history-decade"><summary>1640–1649 年（1 則）</summary>
+          <ul><li><time datetime="1642">1642</time>　荷蘭勢力接掌北台灣西班牙據點</li></ul>
+        </details>
+        <details class="history-decade"><summary>1630–1639 年（1 則）</summary>
+          <ul><li><time datetime="1635">1635</time>　麻豆社之役</li></ul>
+        </details>
+        <details class="history-decade"><summary>1620–1629 年（2 則）</summary>
+          <ul><li><time datetime="1624">1624</time>　荷蘭東印度公司在大員設商館</li>
+            <li><time datetime="1626">1626</time>　西班牙人在北台灣建立據點</li></ul>
+        </details>`
     },
     report:{
       title:"檢舉與內容管理",
@@ -1611,7 +1845,6 @@ async function reviewBackdrop(id,status,jpeg,offset) {
 let backdropNews = [];
 let newsBackdropExpires = 0;
 let backdropTimer;
-let backdropFrames = 0;
 
 function showBackdropCard(target,image,row) {
   const figure = document.createElement("figure");
@@ -1637,7 +1870,7 @@ function clearBackdropCard(target) {
   target.replaceChildren();
   delete target.dataset.imageId;
   delete target.dataset.newsUrl;
-  $("stage").classList.remove("has-backdrop-card","backdrop-intermission");
+  $("stage").classList.remove("has-backdrop-card");
 }
 
 async function showNewsBackdrop(target,advance) {
@@ -1646,17 +1879,17 @@ async function showNewsBackdrop(target,advance) {
       const response = await fetch("/.netlify/functions/backdrop-news",{signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw Error("News unavailable");
       const {photos} = await response.json();
-      backdropNews = Array.isArray(photos) ? photos : [];
+      if (Array.isArray(photos) && photos.length) backdropNews = photos.slice(0,20);
       newsBackdropExpires = Date.now() + (backdropNews.length ? 1800000 : 180000);
     } catch {
       newsBackdropExpires = Date.now()+180000;
     }
   }
   const current = backdropNews.findIndex(row=>row.url===target.dataset.newsUrl);
-  if (current>=0 && !advance) return;
+  if (current>=0 && !advance) return true;
   for (let i=0;i<backdropNews.length;i++) {
     const row = backdropNews[(current+1+i)%backdropNews.length];
-    if (row.url===target.dataset.newsUrl) return;
+    if (row.url===target.dataset.newsUrl) return true;
     const image = new Image();
     image.referrerPolicy = "no-referrer";
     image.alt = row.caption;
@@ -1671,23 +1904,24 @@ async function showNewsBackdrop(target,advance) {
     }
     showBackdropCard(target,image,row);
     target.dataset.newsUrl = row.url;
-    return;
+    delete target.dataset.imageId;
+    return true;
   }
-  clearBackdropCard(target);
+  return false;
 }
 
 async function refreshBackdrop(advance) {
-  if (!backendReady() || document.hidden || backdropRefreshRunning || $("stage").classList.contains("backdrop-intermission")) return;
+  if (document.hidden || legislatureVideoId || backdropRefreshRunning) return;
   backdropRefreshRunning = true;
   const target = $("backdrop");
   try {
+    if (await showNewsBackdrop(target,advance) || !backendReady()) return;
     const {data:rows,error} = await supabaseClient.rpc("list_backdrop_images");
     if (error) throw error;
     const current = rows.findIndex(row=>row.id===target.dataset.imageId);
     const next = rows[current<0 ? 0 : (current+(advance?1:0)) % rows.length];
     if (!next) {
-      if (target.dataset.imageId) clearBackdropCard(target);
-      await showNewsBackdrop(target,advance);
+      clearBackdropCard(target);
       return;
     }
     if (next.id===target.dataset.imageId) return;
@@ -1710,20 +1944,8 @@ async function refreshBackdrop(advance) {
 function scheduleBackdrop() {
   clearTimeout(backdropTimer);
   backdropTimer = setTimeout(async()=>{
-    const stage = $("stage");
     if (!document.hidden && !legislatureVideoId && !backdropRefreshRunning &&
         !$("backdrop").contains(document.activeElement)) {
-      if (!stage.classList.contains("has-backdrop-card")) backdropFrames=0;
-      else if (++backdropFrames===5) {
-        backdropFrames=0;
-        stage.classList.add("backdrop-intermission");
-        backdropTimer=setTimeout(async()=>{
-          stage.classList.remove("backdrop-intermission");
-          await refreshBackdrop(true);
-          scheduleBackdrop();
-        },3000);
-        return;
-      }
       await refreshBackdrop(true);
     }
     scheduleBackdrop();
@@ -1741,7 +1963,12 @@ function saveTheme(){Object.keys(themeDefaults).forEach(key=>localStorage.setIte
 function resetTheme(){Object.keys(themeDefaults).forEach(key=>{$("theme-"+key).value=themeDefaults[key];});previewTheme();}
 const themePresets={科技銀:themeDefaults,深海藍:{surface:'#172b3e',accent:'#e1edf7',subtitle:'#a9c4db',section:'#79b9ed','section-line':'#79b9ed','news-text':'#e1edf7','news-bg':'#203b52'},墨綠:{surface:'#203229',accent:'#e1eee6',subtitle:'#a7c5b1',section:'#91c6a5','section-line':'#91c6a5','news-text':'#e1eee6','news-bg':'#30483a'},石墨灰:{surface:'#303030',accent:'#eeeeee',subtitle:'#bcbcbc',section:'#dddddd','section-line':'#999999','news-text':'#eeeeee','news-bg':'#444444'},暖色調:{surface:'#352b24',accent:'#f0e5d8',subtitle:'#d2bda7',section:'#c8a47e','section-line':'#c8a47e','news-text':'#f0e5d8','news-bg':'#49392c'}};
 function chooseTheme(name){Object.entries(themePresets[name]).forEach(([k,v])=>{$('theme-'+k).value=v;});previewTheme();}
-function openSettings(){openModal('基地設定',`<div class="section-title">介面色彩 · 即時預覽</div><div class="theme-preview" id="themePreview"><div class="theme-preview-head">台派基地</div><div class="theme-preview-news">基地公告｜歡迎來到台派基地</div><div class="theme-preview-main"><div>大家早安！<br>一起關心公共議題</div><aside><strong>即時留言</strong><br>000002｜會員<br>歡迎加入！</aside></div></div><div class="form-actions"><button onclick="$('themePreview').classList.add('phone')">手機預覽</button><button onclick="$('themePreview').classList.remove('phone')">電腦預覽</button></div><div class="form-actions">${Object.keys(themePresets).map(k=>`<button onclick="chooseTheme('${k}')">${k}</button>`).join('')}</div>${Object.keys(themeDefaults).map(k=>`<div class="theme-color-row"><label for="theme-${k}">${themeLabels[k]}</label><input type="color" id="theme-${k}" value="${readTheme(k)}" oninput="previewTheme()"></div>`).join('')}<div class="theme-save"><button onclick="resetTheme()">恢復預設</button><button onclick="closeModal()">取消</button><button class="primary" onclick="saveTheme();closeModal()">儲存色彩</button></div><hr><div class="form-group"><label>會員暱稱</label><input id="nicknameInput" value="${escapeHTML(currentProfile?.display_name||'')}" maxlength="20"><p class="muted small">暱稱每60天可修改一次。</p><button onclick="saveNickname()">儲存暱稱</button></div>`);if(innerWidth<=700)$('themePreview').classList.add('phone');}
+function setThemeDevice(phone){
+  $('themePreview').classList.toggle('phone',phone);
+  $('themePhone').setAttribute('aria-pressed',String(phone));
+  $('themeDesktop').setAttribute('aria-pressed',String(!phone));
+}
+function openSettings(){openModal('基地設定',`<div class="section-title">介面色彩 · 即時預覽</div><div class="theme-preview" id="themePreview"><div class="theme-preview-head">台派基地</div><div class="theme-preview-news">基地公告｜歡迎來到台派基地</div><div class="theme-preview-main"><div>大家早安！<br>一起關心公共議題</div><aside><strong>即時留言</strong><br>000002｜會員<br>歡迎加入！</aside></div></div><div class="theme-options theme-devices" role="group" aria-label="預覽裝置"><button id="themePhone" onclick="setThemeDevice(true)">手機預覽</button><button id="themeDesktop" onclick="setThemeDevice(false)">電腦預覽</button></div><div class="theme-options theme-presets" role="group" aria-label="預設配色">${Object.entries(themePresets).map(([name,preset])=>`<button onclick="chooseTheme('${name}')"><span class="theme-swatch" style="--swatch:${preset.section}" aria-hidden="true"></span>${name}</button>`).join('')}</div><div class="theme-colors">${Object.keys(themeDefaults).map(k=>`<div class="theme-color-row"><label for="theme-${k}">${themeLabels[k]}</label><input type="color" id="theme-${k}" value="${readTheme(k)}" oninput="previewTheme()"></div>`).join('')}</div><div class="theme-save"><button onclick="resetTheme()">恢復預設</button><button onclick="closeModal()">取消</button><button class="primary" onclick="saveTheme();closeModal()">儲存色彩</button></div><hr><div class="form-group"><label>會員暱稱</label><input id="nicknameInput" value="${escapeHTML(currentProfile?.display_name||'')}" maxlength="20"><p class="muted small">暱稱每60天可修改一次。</p><button onclick="saveNickname()">儲存暱稱</button></div>`);setThemeDevice(innerWidth<=700);}
 
 /* HTML 文字安全處理 */
 function escapeHTML(value) {
