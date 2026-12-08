@@ -508,6 +508,42 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
   .theme-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
   .theme-colors .theme-color-row label{font-size:12px}
 }
+
+.theme-swatch {
+  width:32px;height:12px;border:1px solid #74817e;
+  background:linear-gradient(to right,var(--swatch-surface) 0 40%,var(--swatch-news) 40% 70%,var(--swatch) 70%);
+}
+:root.light-theme {
+  color-scheme:light;
+  --bg:var(--surface);--white:#24282a;--muted:#545e5b;--line:#78827d;
+  --panel2:color-mix(in srgb,var(--surface) 86%,var(--accent));
+}
+.light-theme .stage {
+  background:linear-gradient(135deg,var(--surface),var(--news-bg));
+}
+.light-theme .stage::before {opacity:.06}
+.light-theme .stage-center .symbol,.light-theme .stage-center p,
+.light-theme .chat-name,.light-theme .modal-body,.light-theme .form-group label,
+.light-theme .nav-button,.light-theme .range-value {color:var(--white)}
+.light-theme .chat-item {border-color:color-mix(in srgb,var(--accent) 20%,transparent)}
+.light-theme input:not([type=color]),.light-theme textarea,.light-theme select{
+  background:color-mix(in srgb,var(--surface) 70%,white);
+}
+.light-theme button:hover,.light-theme .nav-button:hover,.light-theme .chat-action:hover {
+  background:var(--news-bg);color:var(--news-text);
+}
+.light-theme .primary,.light-theme .primary:hover {background:#253235;color:#fff;border-color:#253235}
+.light-theme .account-button {color:var(--accent);background:var(--panel2)}
+.light-theme .chat-action,.light-theme .ticker-pause {color:var(--subtitle)}
+.light-theme .ticker-label,.light-theme .notice,.light-theme .news-tag {
+  background:var(--news-bg);color:var(--news-text);border-color:var(--line);
+}
+.light-theme .news-tag.urgent {background:#f4dee2;color:#7c2330}
+.light-theme a {color:#284954}
+.light-theme .brand {color:var(--accent)}
+.light-theme .feature-card {background:var(--surface)}
+.light-theme .live-notice {background:var(--surface)}
+.light-theme .live-notice time {color:var(--subtitle)}
 </style>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <style>#authCaptcha{max-width:100%;margin:12px 0} #authCaptchaStatus{overflow-wrap:anywhere} .form-actions button:disabled{opacity:.45;cursor:not-allowed}</style>
@@ -2036,18 +2072,33 @@ let quickTimer=null;
 const themeDefaults={surface:"#171d21",accent:"#c7cdd0",subtitle:"#aab8be",section:"#b0cbd9","section-line":"#8eafc0","news-text":"#e0e6e9","news-bg":"#253139"};
 const themeLabels={surface:"版面底色",accent:"主要標題色",subtitle:"副標題色",section:"分類標題色","section-line":"分類識別線色","news-text":"公告文字色","news-bg":"公告底色"};
 function readTheme(key){const v=localStorage.getItem("tb_theme_"+key);return /^#[0-9a-f]{6}$/i.test(v||"")?v:themeDefaults[key];}
-function applyTheme(){Object.keys(themeDefaults).forEach(key=>document.documentElement.style.setProperty("--"+key,readTheme(key)));}
-function previewTheme(){Object.keys(themeDefaults).forEach(key=>document.documentElement.style.setProperty("--"+key,$("theme-"+key).value));}
+function renderTheme(getColor) {
+  const root = document.documentElement;
+  const surface = getColor("surface");
+  const channels = surface.slice(1).match(/../g).map(pair => parseInt(pair,16)/255);
+  const brightness = channels[0]*.2126 + channels[1]*.7152 + channels[2]*.0722;
+  root.classList.toggle("light-theme",brightness >= .58);
+  Object.keys(themeDefaults).forEach(key=>root.style.setProperty("--"+key,getColor(key)));
+}
+function applyTheme(){renderTheme(readTheme);}
+function previewTheme(){
+  renderTheme(key=>$("theme-"+key).value);
+  document.querySelectorAll("[data-theme-preset]").forEach(button=>{
+    const preset = themePresets[button.dataset.themePreset];
+    const isSelected = Object.keys(preset).every(key=>$("theme-"+key).value.toLowerCase()===preset[key].toLowerCase());
+    button.setAttribute("aria-pressed",String(isSelected));
+  });
+}
 function saveTheme(){Object.keys(themeDefaults).forEach(key=>localStorage.setItem("tb_theme_"+key,$("theme-"+key).value));applyTheme();showToast("色彩已儲存於此瀏覽器");}
 function resetTheme(){Object.keys(themeDefaults).forEach(key=>{$("theme-"+key).value=themeDefaults[key];});previewTheme();}
-const themePresets={科技銀:themeDefaults,深海藍:{surface:'#172b3e',accent:'#e1edf7',subtitle:'#a9c4db',section:'#79b9ed','section-line':'#79b9ed','news-text':'#e1edf7','news-bg':'#203b52'},墨綠:{surface:'#203229',accent:'#e1eee6',subtitle:'#a7c5b1',section:'#91c6a5','section-line':'#91c6a5','news-text':'#e1eee6','news-bg':'#30483a'},石墨灰:{surface:'#303030',accent:'#eeeeee',subtitle:'#bcbcbc',section:'#dddddd','section-line':'#999999','news-text':'#eeeeee','news-bg':'#444444'},暖色調:{surface:'#352b24',accent:'#f0e5d8',subtitle:'#d2bda7',section:'#c8a47e','section-line':'#c8a47e','news-text':'#f0e5d8','news-bg':'#49392c'}};
+const themePresets={科技銀:themeDefaults,深海藍:{surface:'#172b3e',accent:'#e1edf7',subtitle:'#a9c4db',section:'#79b9ed','section-line':'#79b9ed','news-text':'#e1edf7','news-bg':'#203b52'},"無印米白":{"surface":"#f5efe4","accent":"#33271e","subtitle":"#665544","section":"#704822","section-line":"#88603b","news-text":"#49351f","news-bg":"#e9dbc6"},"時尚黑白":{"surface":"#faf9f7","accent":"#202124","subtitle":"#58565a","section":"#7a3047","section-line":"#8d475d","news-text":"#30232a","news-bg":"#f0e7eb"},"晨霧綠":{"surface":"#edf4ef","accent":"#203a30","subtitle":"#465f54","section":"#245b45","section-line":"#52816b","news-text":"#203e31","news-bg":"#dbeadf"}};
 function chooseTheme(name){Object.entries(themePresets[name]).forEach(([k,v])=>{$('theme-'+k).value=v;});previewTheme();}
 function setThemeDevice(phone){
   $('themePreview').classList.toggle('phone',phone);
   $('themePhone').setAttribute('aria-pressed',String(phone));
   $('themeDesktop').setAttribute('aria-pressed',String(!phone));
 }
-function openSettings(){openModal('基地設定',`<div class="section-title">介面色彩 · 即時預覽</div><div class="theme-preview" id="themePreview"><div class="theme-preview-head">台派基地</div><div class="theme-preview-news">基地公告｜歡迎來到台派基地</div><div class="theme-preview-main"><div>大家早安！<br>一起關心公共議題</div><aside><strong>即時留言</strong><br>000002｜會員<br>歡迎加入！</aside></div></div><div class="theme-options theme-devices" role="group" aria-label="預覽裝置"><button id="themePhone" onclick="setThemeDevice(true)">手機預覽</button><button id="themeDesktop" onclick="setThemeDevice(false)">電腦預覽</button></div><div class="theme-options theme-presets" role="group" aria-label="預設配色">${Object.entries(themePresets).map(([name,preset])=>`<button onclick="chooseTheme('${name}')"><span class="theme-swatch" style="--swatch:${preset.section}" aria-hidden="true"></span>${name}</button>`).join('')}</div><div class="theme-colors">${Object.keys(themeDefaults).map(k=>`<div class="theme-color-row"><label for="theme-${k}">${themeLabels[k]}</label><input type="color" id="theme-${k}" value="${readTheme(k)}" oninput="previewTheme()"></div>`).join('')}</div><div class="theme-save"><button onclick="resetTheme()">恢復預設</button><button onclick="closeModal()">取消</button><button class="primary" onclick="saveTheme();closeModal()">儲存色彩</button></div><hr><div class="form-group"><label>會員暱稱</label><input id="nicknameInput" value="${escapeHTML(currentProfile?.display_name||'')}" maxlength="20"><p class="muted small">暱稱每60天可修改一次。</p><button onclick="saveNickname()">儲存暱稱</button></div>`);setThemeDevice(innerWidth<=700);}
+function openSettings(){openModal('基地設定',`<div class="section-title">介面色彩 · 即時預覽</div><div class="theme-preview" id="themePreview"><div class="theme-preview-head">台派基地</div><div class="theme-preview-news">基地公告｜歡迎來到台派基地</div><div class="theme-preview-main"><div>大家早安！<br>一起關心公共議題</div><aside><strong>即時留言</strong><br>000002｜會員<br>歡迎加入！</aside></div></div><div class="theme-options theme-devices" role="group" aria-label="預覽裝置"><button id="themePhone" onclick="setThemeDevice(true)">手機預覽</button><button id="themeDesktop" onclick="setThemeDevice(false)">電腦預覽</button></div><div class="theme-options theme-presets" role="group" aria-label="預設配色">${Object.entries(themePresets).map(([name,preset])=>`<button data-theme-preset="${name}" aria-pressed="${Object.keys(preset).every(key=>readTheme(key).toLowerCase()===preset[key].toLowerCase())}" onclick="chooseTheme('${name}')"><span class="theme-swatch" style="--swatch:${preset.section};--swatch-surface:${preset.surface};--swatch-news:${preset['news-bg']}" aria-hidden="true"></span>${name}</button>`).join('')}</div><div class="theme-colors">${Object.keys(themeDefaults).map(k=>`<div class="theme-color-row"><label for="theme-${k}">${themeLabels[k]}</label><input type="color" id="theme-${k}" value="${readTheme(k)}" oninput="previewTheme()"></div>`).join('')}</div><div class="theme-save"><button onclick="resetTheme()">恢復預設</button><button onclick="closeModal()">取消</button><button class="primary" onclick="saveTheme();closeModal()">儲存色彩</button></div><hr><div class="form-group"><label>會員暱稱</label><input id="nicknameInput" value="${escapeHTML(currentProfile?.display_name||'')}" maxlength="20"><p class="muted small">暱稱每60天可修改一次。</p><button onclick="saveNickname()">儲存暱稱</button></div>`);setThemeDevice(innerWidth<=700);}
 
 /* HTML 文字安全處理 */
 function escapeHTML(value) {
