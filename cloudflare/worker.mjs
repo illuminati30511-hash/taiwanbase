@@ -74,7 +74,7 @@ function getImages(node, domains) {
 
 async function loadFeed(feed, now) {
   const response = await fetch(feed.url,{
-    redirect:"error", signal:AbortSignal.timeout(5500),
+    redirect:"manual", signal:AbortSignal.timeout(5500),
     headers:{Accept:"application/rss+xml, application/xml, text/xml"}
   });
   if (!response.ok || !response.body) throw Error("Feed unavailable");
@@ -144,7 +144,7 @@ const recentWindow = 36 * 60 * 60 * 1000;
 async function readFeed(feed, now) {
   const response = await fetch(feed.url, {
     signal: AbortSignal.timeout(6000),
-    redirect: "error",
+    redirect: "manual",
     headers: {accept: "application/rss+xml, application/xml, text/xml"}
   });
   if (!response.ok || !response.body) throw Error("Source unavailable");
