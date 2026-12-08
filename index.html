@@ -473,12 +473,13 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .theme-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .theme-colors .theme-color-row{gap:4px;margin:0;padding:4px 7px;border:1px solid var(--line);border-radius:5px}
 .theme-colors .theme-color-row input{width:38px;min-width:35px}
-.history-decade{border:1px solid var(--line);border-radius:6px;margin:8px 0}
-.history-decade summary{cursor:pointer;padding:12px}
-.history-highlight{display:inline-block;margin-inline-start:.6em;color:var(--section);font-size:.9em}
-.history-decade ul{margin:0 12px 12px;padding-left:24px}
-.history-decade li{padding:6px 0}
-.history-decade time{color:var(--section)}
+.history-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.history-grid .history-card{display:flex;min-height:100px;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;padding:10px;text-align:left;border-radius:6px;overflow-wrap:anywhere}
+.history-highlight{color:var(--section);font-size:.88em}
+.history-events ul{padding-left:1.4em}
+.history-events li{padding:6px 0}
+.history-events time{color:var(--section)}
+@media(max-width:560px){.history-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
   .workspace #chatToggle{top:auto;bottom:5px;right:10px;width:44px;height:44px}
   .workspace .chat-panel{padding-bottom:52px;min-height:min(120px,60%)}
@@ -1504,6 +1505,17 @@ async function openNews() {
   }
 }
 
+function openHistoryDecade(index) {
+  const button = $("historyCard"+index);
+  const content = $("historyDecade"+index);
+  if (!button || !content) return;
+  openModal(button.querySelector("strong").textContent, `<button class="history-back" type="button">返回年代列表</button><div class="history-events">${content.innerHTML}</div>`);
+  $("modalBody").querySelector(".history-back").onclick = () => {
+    openModule("history");
+    $("historyCard"+index)?.focus();
+  };
+}
+
 function openModule(module) {
   closeDrawer();
   if (module === "news") return runAction(null, openNews);
@@ -1554,21 +1566,25 @@ function openModule(module) {
       body:`
         <p>點選十年區間，查閱台灣的政治、社會、產業與文化紀事。</p>
         <p>延伸閱讀 <a href="https://historytimeline.hle.com.tw/" target="_blank" rel="noopener noreferrer">台灣歷史年表</a> · <a href="https://www.nmth.gov.tw/" target="_blank" rel="noopener noreferrer">台灣歷史概覽</a></p>
-        <details class="history-decade"><summary>1620 年以前</summary><ul><li>長濱文化、大坌坑文化、卑南文化與十三行文化的遺址，記錄不同時期的人群生活。</li></ul></details>
-        <details class="history-decade"><summary>2020–2029 年<span class="history-highlight">2024（花蓮四月三日地震）</span></summary>
+        <div class="history-grid">
+<button type="button" id="historyCard0" class="history-card" onclick="openHistoryDecade(0)"><strong>2020–2029 年</strong><span class="history-highlight">2024（花蓮四月三日地震）</span></button>
+<template id="historyDecade0">
           <ul><li><time datetime="2024">2024</time>　花蓮四月三日地震</li></ul>
-        </details>
-        <details class="history-decade"><summary>2010–2019 年<span class="history-highlight">2014（太陽花運動）</span></summary>
+        </template>
+<button type="button" id="historyCard1" class="history-card" onclick="openHistoryDecade(1)"><strong>2010–2019 年</strong><span class="history-highlight">2014（太陽花運動）</span></button>
+<template id="historyDecade1">
           <ul><li><time datetime="2014">2014</time>　太陽花運動</li>
             <li><time datetime="2019">2019</time>　同性婚姻登記開放</li></ul>
-        </details>
-        <details class="history-decade"><summary>2000–2009 年<span class="history-highlight">2000（首次政黨輪替）</span></summary>
+        </template>
+<button type="button" id="historyCard2" class="history-card" onclick="openHistoryDecade(2)"><strong>2000–2009 年</strong><span class="history-highlight">2000（首次政黨輪替）</span></button>
+<template id="historyDecade2">
           <ul><li><time datetime="2000">2000</time>　首次政黨輪替</li>
             <li><time datetime="2002">2002</time>　台灣加入世界貿易組織</li>
             <li><time datetime="2007">2007</time>　台灣高鐵通車</li>
             <li><time datetime="2009">2009</time>　莫拉克颱風重創台灣</li></ul>
-        </details>
-        <details class="history-decade"><summary>1990–1999 年<span class="history-highlight">1996（首次總統直選）</span></summary>
+        </template>
+<button type="button" id="historyCard3" class="history-card" onclick="openHistoryDecade(3)"><strong>1990–1999 年</strong><span class="history-highlight">1996（首次總統直選）</span></button>
+<template id="historyDecade3">
           <ul><li><time datetime="1990">1990</time>　野百合學運</li>
             <li><time datetime="1992">1992</time>　立法院首次全面改選</li>
             <li><time datetime="1995">1995</time>　全民健康保險開辦</li>
@@ -1578,8 +1594,9 @@ function openModule(module) {
           <a href="https://www.th.gov.tw/Epaper_Content/238/9126/" target="_blank" rel="noopener noreferrer">國史館臺灣文獻館總統直選史料</a>
         </article></li>
             <li><time datetime="1999">1999</time>　九二一地震</li></ul>
-        </details>
-        <details class="history-decade"><summary>1980–1989 年<span class="history-highlight">1987（解嚴紀念日）</span></summary>
+        </template>
+<button type="button" id="historyCard4" class="history-card" onclick="openHistoryDecade(4)"><strong>1980–1989 年</strong><span class="history-highlight">1987（解嚴紀念日）</span></button>
+<template id="historyDecade4">
           <ul><li><article class="feature-card">
           <h3><time datetime="1980-03-18">1980 年 3 月 18 日</time>｜美麗島大審開庭</h3>
           <p>美麗島事件後，軍法審判在景美看守所展開。法庭開放旁聽，媒體報導讓社會看見被告與辯護律師的主張。</p>
@@ -1592,20 +1609,24 @@ function openModule(module) {
           <p>在民間持續爭取解嚴後，台灣的戒嚴令自這天零時解除。金門與馬祖後來於 1992 年 11 月 7 日解嚴。</p>
           <a href="https://art.archives.gov.tw/tw/art/1586.html" target="_blank" rel="noopener noreferrer">國家發展委員會檔案管理局解嚴檔案</a>
         </article></li></ul>
-        </details>
-        <details class="history-decade"><summary>1970–1979 年<span class="history-highlight">1979（美麗島事件）</span></summary>
+        </template>
+<button type="button" id="historyCard5" class="history-card" onclick="openHistoryDecade(5)"><strong>1970–1979 年</strong><span class="history-highlight">1979（美麗島事件）</span></button>
+<template id="historyDecade5">
           <ul><li><time datetime="1971">1971</time>　聯合國大會通過第 2758 號決議</li>
             <li><time datetime="1979">1979</time>　美麗島事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1960–1969 年<span class="history-highlight">1960（雷震案）</span></summary>
+        </template>
+<button type="button" id="historyCard6" class="history-card" onclick="openHistoryDecade(6)"><strong>1960–1969 年</strong><span class="history-highlight">1960（雷震案）</span></button>
+<template id="historyDecade6">
           <ul><li><time datetime="1960">1960</time>　《自由中國》發行人雷震被捕</li>
             <li><time datetime="1966">1966</time>　高雄加工出口區成立</li></ul>
-        </details>
-        <details class="history-decade"><summary>1950–1959 年<span class="history-highlight">1958（八二三砲戰）</span></summary>
+        </template>
+<button type="button" id="historyCard7" class="history-card" onclick="openHistoryDecade(7)"><strong>1950–1959 年</strong><span class="history-highlight">1958（八二三砲戰）</span></button>
+<template id="historyDecade7">
           <ul><li><time datetime="1953">1953</time>　耕者有其田政策實施</li>
             <li><time datetime="1958">1958</time>　八二三砲戰</li></ul>
-        </details>
-        <details class="history-decade"><summary>1940–1949 年<span class="history-highlight">1947（二二八事件）</span></summary>
+        </template>
+<button type="button" id="historyCard8" class="history-card" onclick="openHistoryDecade(8)"><strong>1940–1949 年</strong><span class="history-highlight">1947（二二八事件）</span></button>
+<template id="historyDecade8">
           <ul><li><time datetime="1945">1945</time>　日本投降，國民政府接收台灣</li>
             <li><article class="feature-card">
           <h3><time datetime="1947-02-28">1947 年 2 月 28 日</time>｜二二八事件</h3>
@@ -1613,75 +1634,97 @@ function openModule(module) {
           <a href="https://www.228.org.tw/exhibitions/regular/2021-06-25" target="_blank" rel="noopener noreferrer">二二八事件紀念基金會常設展</a>
         </article></li>
             <li><time datetime="1949">1949</time>　台灣省戒嚴令生效</li></ul>
-        </details>
-        <details class="history-decade"><summary>1930–1939 年<span class="history-highlight">1930（霧社事件）</span></summary>
+        </template>
+<button type="button" id="historyCard9" class="history-card" onclick="openHistoryDecade(9)"><strong>1930–1939 年</strong><span class="history-highlight">1930（霧社事件）</span></button>
+<template id="historyDecade9">
           <ul><li><time datetime="1930">1930</time>　霧社事件</li>
             <li><time datetime="1935">1935</time>　台灣博覽會在台北開幕</li></ul>
-        </details>
-        <details class="history-decade"><summary>1920–1929 年<span class="history-highlight">1921（台灣文化協會成立）</span></summary>
+        </template>
+<button type="button" id="historyCard10" class="history-card" onclick="openHistoryDecade(10)"><strong>1920–1929 年</strong><span class="history-highlight">1921（台灣文化協會成立）</span></button>
+<template id="historyDecade10">
           <ul><li><time datetime="1921">1921</time>　台灣文化協會成立</li></ul>
-        </details>
-        <details class="history-decade"><summary>1910–1919 年<span class="history-highlight">1915（西來庵事件）</span></summary>
+        </template>
+<button type="button" id="historyCard11" class="history-card" onclick="openHistoryDecade(11)"><strong>1910–1919 年</strong><span class="history-highlight">1915（西來庵事件）</span></button>
+<template id="historyDecade11">
           <ul><li><time datetime="1915">1915</time>　西來庵事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1900–1909 年<span class="history-highlight">1908（縱貫鐵路通車）</span></summary>
+        </template>
+<button type="button" id="historyCard12" class="history-card" onclick="openHistoryDecade(12)"><strong>1900–1909 年</strong><span class="history-highlight">1908（縱貫鐵路通車）</span></button>
+<template id="historyDecade12">
           <ul><li><time datetime="1901">1901</time>　設置專賣局</li>
             <li><time datetime="1905">1905</time>　首次全台人口普查</li>
             <li><time datetime="1908">1908</time>　基隆至高雄縱貫鐵路通車</li></ul>
-        </details>
-        <details class="history-decade"><summary>1890–1899 年<span class="history-highlight">1895（台灣民主國成立）</span></summary>
+        </template>
+<button type="button" id="historyCard13" class="history-card" onclick="openHistoryDecade(13)"><strong>1890–1899 年</strong><span class="history-highlight">1895（台灣民主國成立）</span></button>
+<template id="historyDecade13">
           <ul><li><time datetime="1895">1895</time>　《馬關條約》簽訂與台灣民主國成立</li>
             <li><time datetime="1898">1898</time>　首次大規模土地測量</li>
             <li><time datetime="1899">1899</time>　台灣銀行成立</li></ul>
-        </details>
-        <details class="history-decade"><summary>1880–1889 年<span class="history-highlight">1885（台灣建省）</span></summary>
+        </template>
+<button type="button" id="historyCard14" class="history-card" onclick="openHistoryDecade(14)"><strong>1880–1889 年</strong><span class="history-highlight">1885（台灣建省）</span></button>
+<template id="historyDecade14">
           <ul><li><time datetime="1884">1884</time>　清法戰爭波及台灣</li>
             <li><time datetime="1885">1885</time>　清廷下令台灣建省</li></ul>
-        </details>
-        <details class="history-decade"><summary>1870–1879 年<span class="history-highlight">1874（牡丹社事件）</span></summary>
+        </template>
+<button type="button" id="historyCard15" class="history-card" onclick="openHistoryDecade(15)"><strong>1870–1879 年</strong><span class="history-highlight">1874（牡丹社事件）</span></button>
+<template id="historyDecade15">
           <ul><li><time datetime="1872">1872</time>　馬偕抵台傳教</li>
             <li><time datetime="1874">1874</time>　牡丹社事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1860–1869 年<span class="history-highlight">1862（戴潮春事件）</span></summary>
+        </template>
+<button type="button" id="historyCard16" class="history-card" onclick="openHistoryDecade(16)"><strong>1860–1869 年</strong><span class="history-highlight">1862（戴潮春事件）</span></button>
+<template id="historyDecade16">
           <ul><li><time datetime="1862">1862</time>　戴潮春事件爆發</li>
             <li><time datetime="1865">1865</time>　馬雅各在台灣行醫與傳教</li></ul>
-        </details>
-        <details class="history-decade"><summary>1780–1789 年<span class="history-highlight">1786（林爽文事件）</span></summary>
+        </template>
+<button type="button" id="historyCard17" class="history-card" onclick="openHistoryDecade(17)"><strong>1780–1789 年</strong><span class="history-highlight">1786（林爽文事件）</span></button>
+<template id="historyDecade17">
           <ul><li><time datetime="1786">1786</time>　林爽文事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1760–1769 年<span class="history-highlight">1762（瑠公圳完工）</span></summary>
+        </template>
+<button type="button" id="historyCard18" class="history-card" onclick="openHistoryDecade(18)"><strong>1760–1769 年</strong><span class="history-highlight">1762（瑠公圳完工）</span></button>
+<template id="historyDecade18">
           <ul><li><time datetime="1762">1762</time>　瑠公圳完工</li></ul>
-        </details>
-        <details class="history-decade"><summary>1730–1739 年<span class="history-highlight">1731（大甲西社事件）</span></summary>
+        </template>
+<button type="button" id="historyCard19" class="history-card" onclick="openHistoryDecade(19)"><strong>1730–1739 年</strong><span class="history-highlight">1731（大甲西社事件）</span></button>
+<template id="historyDecade19">
           <ul><li><time datetime="1731">1731</time>　大甲西社事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1720–1729 年<span class="history-highlight">1721（朱一貴事件）</span></summary>
+        </template>
+<button type="button" id="historyCard20" class="history-card" onclick="openHistoryDecade(20)"><strong>1720–1729 年</strong><span class="history-highlight">1721（朱一貴事件）</span></button>
+<template id="historyDecade20">
           <ul><li><time datetime="1721">1721</time>　朱一貴事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1710–1719 年<span class="history-highlight">1719（八堡圳完工）</span></summary>
+        </template>
+<button type="button" id="historyCard21" class="history-card" onclick="openHistoryDecade(21)"><strong>1710–1719 年</strong><span class="history-highlight">1719（八堡圳完工）</span></button>
+<template id="historyDecade21">
           <ul><li><time datetime="1719">1719</time>　八堡圳完工</li></ul>
-        </details>
-        <details class="history-decade"><summary>1680–1689 年<span class="history-highlight">1684（清廷設台灣府）</span></summary>
+        </template>
+<button type="button" id="historyCard22" class="history-card" onclick="openHistoryDecade(22)"><strong>1680–1689 年</strong><span class="history-highlight">1684（清廷設台灣府）</span></button>
+<template id="historyDecade22">
           <ul><li><time datetime="1683">1683</time>　施琅率清軍攻取澎湖</li>
             <li><time datetime="1684">1684</time>　清廷設台灣府</li></ul>
-        </details>
-        <details class="history-decade"><summary>1660–1669 年<span class="history-highlight">1661（鄭成功登陸台灣）</span></summary>
+        </template>
+<button type="button" id="historyCard23" class="history-card" onclick="openHistoryDecade(23)"><strong>1660–1669 年</strong><span class="history-highlight">1661（鄭成功登陸台灣）</span></button>
+<template id="historyDecade23">
           <ul><li><time datetime="1661">1661</time>　鄭成功率軍登陸台灣</li>
             <li><time datetime="1662">1662</time>　荷蘭東印度公司退出大員</li></ul>
-        </details>
-        <details class="history-decade"><summary>1650–1659 年<span class="history-highlight">1652（郭懷一事件）</span></summary>
+        </template>
+<button type="button" id="historyCard24" class="history-card" onclick="openHistoryDecade(24)"><strong>1650–1659 年</strong><span class="history-highlight">1652（郭懷一事件）</span></button>
+<template id="historyDecade24">
           <ul><li><time datetime="1652">1652</time>　郭懷一事件</li></ul>
-        </details>
-        <details class="history-decade"><summary>1640–1649 年<span class="history-highlight">1642（北台灣荷西易手）</span></summary>
+        </template>
+<button type="button" id="historyCard25" class="history-card" onclick="openHistoryDecade(25)"><strong>1640–1649 年</strong><span class="history-highlight">1642（北台灣荷西易手）</span></button>
+<template id="historyDecade25">
           <ul><li><time datetime="1642">1642</time>　荷蘭勢力接掌北台灣西班牙據點</li></ul>
-        </details>
-        <details class="history-decade"><summary>1630–1639 年<span class="history-highlight">1635（麻豆社之役）</span></summary>
+        </template>
+<button type="button" id="historyCard26" class="history-card" onclick="openHistoryDecade(26)"><strong>1630–1639 年</strong><span class="history-highlight">1635（麻豆社之役）</span></button>
+<template id="historyDecade26">
           <ul><li><time datetime="1635">1635</time>　麻豆社之役</li></ul>
-        </details>
-        <details class="history-decade"><summary>1620–1629 年<span class="history-highlight">1624（荷蘭東印度公司設商館）</span></summary>
+        </template>
+<button type="button" id="historyCard27" class="history-card" onclick="openHistoryDecade(27)"><strong>1620–1629 年</strong><span class="history-highlight">1624（荷蘭東印度公司設商館）</span></button>
+<template id="historyDecade27">
           <ul><li><time datetime="1624">1624</time>　荷蘭東印度公司在大員設商館</li>
             <li><time datetime="1626">1626</time>　西班牙人在北台灣建立據點</li></ul>
-        </details>`
+        </template>
+<button type="button" id="historyCard28" class="history-card" onclick="openHistoryDecade(28)"><strong>1620 年以前</strong><span class="history-highlight">台灣史前文化</span></button>
+<template id="historyDecade28"><ul><li>長濱文化、大坌坑文化、卑南文化與十三行文化的遺址，記錄不同時期的人群生活。</li></ul></template>
+</div>`
     },
     report:{
       title:"檢舉與內容管理",
