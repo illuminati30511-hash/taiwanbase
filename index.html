@@ -1443,7 +1443,7 @@ async function getNews() {
   if (cachedNews && Date.now() < newsCacheUntil) return cachedNews;
   if (newsRequest) return newsRequest;
   newsRequest = (async () => {
-    const response = await fetch("/.netlify/functions/news", {signal: AbortSignal.timeout(11000)});
+    const response = await fetch("/api/news", {signal: AbortSignal.timeout(11000)});
     if (!response.ok) throw Error("無法取得新聞來源");
     const {sections} = await response.json();
     if (!Array.isArray(sections)) throw Error("新聞格式異常");
@@ -1876,7 +1876,7 @@ function clearBackdropCard(target) {
 async function showNewsBackdrop(target,advance) {
   if (Date.now() >= newsBackdropExpires) {
     try {
-      const response = await fetch("/.netlify/functions/backdrop-news",{signal:AbortSignal.timeout(8000)});
+      const response = await fetch("/api/backdrop-news",{signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw Error("News unavailable");
       const {photos} = await response.json();
       if (Array.isArray(photos) && photos.length) backdropNews = photos.slice(0,20);
@@ -2488,7 +2488,7 @@ async function refreshLegislature() {
   clearTimeout(legislaturePoll);
   legislatureLoading = true;
   try {
-    const response = await fetch("/.netlify/functions/legislature-live",{signal:AbortSignal.timeout(7000)});
+    const response = await fetch("/api/legislature-live",{signal:AbortSignal.timeout(7000)});
     if (!response.ok) return;
     const {event} = await response.json();
     legislatureEvent = event && /^[\w-]{11}$/.test(event.videoId) &&
