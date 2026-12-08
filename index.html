@@ -492,8 +492,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
   .stage .live-player {inset:96px 10px 8px}
   .backdrop-card figcaption {line-height:1.4}
   .workspace {--mobile-footer-height:calc(108px + env(safe-area-inset-bottom,0px));bottom:var(--mobile-footer-height)}
-  .workspace #chatToggle {position:fixed;z-index:21;top:auto;right:10px;
-    bottom:calc(var(--mobile-footer-height) - 49px);width:44px;height:44px}
+  .bottom-bar #chatToggle {position:absolute;z-index:1;top:5px;right:10px;width:44px;height:44px}
   .bottom-bar .bottom-center {padding-right:52px}
   .workspace .chat-panel {flex:0 0 clamp(132px,43%,320px);min-height:0}
   .workspace .chat-panel .panel-head {min-height:0;padding:7px 10px}
@@ -1070,8 +1069,15 @@ function subscribeDanmaku() {
 }
 
 function setChatCollapsed(collapsed) {
-  document.querySelector(".workspace").classList.toggle("chat-collapsed",collapsed);
+  const workspace = document.querySelector(".workspace");
+  workspace.classList.toggle("chat-collapsed",collapsed);
   const mobile=matchMedia("(max-width:760px)").matches;
+  const toggle = $("chatToggle");
+  const toggleParent = mobile ? document.querySelector(".bottom-bar") : workspace;
+  if (toggle.parentElement !== toggleParent) {
+    if (mobile) toggleParent.append(toggle);
+    else workspace.insertBefore(toggle,$("liveChatPanel"));
+  }
   const path=mobile?(collapsed?"M6 15l6-6 6 6":"M6 9l6 6 6-6"):(collapsed?"M13 8l-4 4 4 4":"M9 8l4 4-4 4");
   $("chatToggle").innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${mobile?'':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 4v16"/>'}<path d="${path}"/></svg>`;
   if(!collapsed) requestAnimationFrame(()=>{const l=$("chatList");l.scrollTop=l.scrollHeight;});
