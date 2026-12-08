@@ -321,6 +321,13 @@ async function refreshHeadlines(env, now) {
   return snapshot;
 }
 
+function displayPhoto(photo) {
+  // BBC's image CDN exposes size renditions of the same source asset.
+  const bbcThumbnail = /^https:\/\/ichef\.bbci\.co\.uk\/ace\/standard\/(?:240|320|480|640|800)\/(?=cpsprodpb\/)/;
+  if (photo.credit !== "BBC News" || !bbcThumbnail.test(photo.image)) return photo;
+  return {...photo, image:photo.image.replace(bbcThumbnail,"https://ichef.bbci.co.uk/ace/standard/1280/"), fallbackImage:photo.image};
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -333,7 +340,7 @@ export default {
       const now = Date.now();
       const previous = await readSnapshot(env, photos ? photosKey : "headlines");
       const snapshot = previous || await (photos ? refreshPhotos : refreshHeadlines)(env,now);
-      if (snapshot) return Response.json(snapshot,{
+      if (snapshot) return Response.json(photos ? {...snapshot,photos:snapshot.photos.map(displayPhoto)} : snapshot,{
         headers:{"Cache-Control":"public, max-age=120","X-Content-Type-Options":"nosniff"}
       });
     } catch (error) {
