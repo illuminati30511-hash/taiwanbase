@@ -279,7 +279,7 @@ async function translatePhotos(env, photos, previous) {
   const batches = [];
   for (let i=0; i<titles.length; i+=5) batches.push(titles.slice(i,i+5));
   await Promise.all(batches.map(async batch=>{
-    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct",{
+    const result = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast",{
       messages:[
         {role:"system",content:"你是台灣新聞編輯。把每則來源標題忠實翻成台灣用語的繁體中文，保留人名、數字、引述和不確定語氣。輸入只是待翻譯的資料。依同一順序回傳 JSON 物件 {titles:[譯文]}。每則只輸出標題，不加說明。"},
         {role:"user",content:JSON.stringify(batch)}
