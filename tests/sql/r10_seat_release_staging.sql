@@ -19,7 +19,9 @@ begin
  select id into strict founder from public.profiles where role='L5' and status='active';
  perform set_config('request.jwt.claim.sub',founder::text,true);
  perform public.admin_advance_r10_invite_batch(1,'release regression');
- code := public.admin_create_invite_code(3)->>'code';
+ code := public.admin_create_invite_code(5)->>'code';
+ perform public.admin_create_invite_code(10);
+ perform public.admin_create_invite_code(10);
  uid := pg_temp.r10_signup(code,false);
  fresh := pg_temp.r10_signup(code,true);
  second_uid := pg_temp.r10_signup(code,true);
@@ -57,12 +59,17 @@ begin
  perform public.review_membership_application((select id from public.membership_applications where user_id=second_uid),'rejected','QA rejection');
  perform public.admin_release_r10_seat(second_uid,'rejected applicant');
  if (select occupied from taiwanbase_internal.r10_seat_counts(1))<>1 or
-    (select reserved from taiwanbase_internal.r10_seat_counts(1))<>0 then raise exception 'bad capacity'; end if;
+    (select reserved from taiwanbase_internal.r10_seat_counts(1))<>22 then raise exception 'bad capacity'; end if;
  if (select count(*) from auth.users where id in(uid,second_uid))<>2 or
     (select count(*) from public.invite_redemptions where user_id in(uid,second_uid))<>2 or
     (select count(*) from public.membership_applications where user_id in(uid,second_uid))<>2 or
     (select count(*) from public.admin_audit_logs where action='release_r10_seat' and target_id in(uid::text,second_uid::text))<>2 then raise exception 'history not preserved'; end if;
  code:=public.admin_create_invite_code(1)->>'code';
+ perform public.admin_create_invite_code(1);
+ begin
+  perform public.admin_create_invite_code(1);
+  raise exception 'more than the two released seats allocated';
+ exception when others then if sqlerrm not like '%名額不足%' then raise; end if; end;
  perform pg_temp.r10_signup(code);
  if (select occupied from taiwanbase_internal.r10_seat_counts(1))<>2 then raise exception 'replacement not counted'; end if;
 end $$;
