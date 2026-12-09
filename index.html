@@ -2321,7 +2321,7 @@ async function adminR10Batch() {
     const card = communityText(root,"article","");
     card.className = "feature-card";
     communityText(card,"h3","第 "+phase.phase+" 階段（"+phase.limit+" 人）");
-    communityText(card,"p","未使用有效配額 "+phase.reserved+" · 註冊占位 "+phase.occupied+" · 已核准 "+phase.approved);
+    communityText(card,"p","已配置 "+(phase.reserved+phase.occupied)+" · 未使用有效配額 "+phase.reserved+" · 註冊占位 "+phase.occupied+" · 已核准 "+phase.approved);
     communityText(card,"p","可核發 "+phase.available+" · 占位尚未核准 "+phase.needs_resolution);
   }
   communityText(root,"p","待處理邀請碼申領："+batch.pending_invite_requests);
