@@ -2311,54 +2311,7 @@ const labels={member_target:'操作對象',actor_member:'執行者',added_member
 async function showRows(title,fetch,actions){const t=scope();const uid=currentUser?.id;const rows=await fetch();requireScope(t);if(uid!==currentUser?.id)return;if(['管理紀錄','會員審核','邀請碼申請','邀請碼管理','會員管理'].includes(title))await enrichRows(rows,title);requireScope(t);if(uid!==currentUser?.id)return;openModal(title,'<div id="dataRows"></div>');if(title!=='我的邀請碼'&&title!=='我的處分')$('modalBody').prepend(makeButton('返回管理入口',adminHome));const root=$('dataRows');if(!rows?.length){root.textContent='目前沒有資料';return;}for(const row of rows){const card=document.createElement('div');card.className='feature-card';for(const [k,v] of Object.entries(row)){if(!labels[k])continue;const p=document.createElement('p');p.textContent=labels[k]+'：'+(v==null?'—':typeof v==='object'?JSON.stringify(v):displayValue(k,v));card.append(p);}if(actions)actions(row,card);root.append(card);}}
 function askReason(){const r=prompt('請輸入操作理由');if(!r?.trim())throw Error('已取消操作');return r.trim();}
 function action(card,label,fn){card.append(makeButton(label,async()=>{await fn();showToast('操作成功');}));}
-async function adminHome(){if(!currentUser)return showToast('請先登入管理員帳號');const t=scope();await loadCurrentProfileForDanmaku();requireScope(t);if(currentProfile?.status!=='active'||!managementPermissions.size)return showToast('無管理權限');openModal('基地管理入口','<p class="muted">管理後台 · R9 整合測試</p><div id="adminActions"></div><p class="notice">每筆檢舉即進入人工審核。</p>');const root=$('adminActions');if(currentProfile.role==='L5'&&currentProfile.member_no==='000001'){root.append(makeButton('R10 封測名額',adminR10Batch),makeButton('聯絡訊息',()=>openMemberSupport(false,true)),makeButton('處分申訴案件',()=>openMemberSupport(true,true)),makeButton('公告管理',()=>openCommunity('announcement',true)),makeButton('公共議題審核',()=>openCommunity('issue',true)),makeButton('活動紀錄審核',()=>openCommunity('activity',true)),makeButton('行動提案審核',()=>openCommunity('proposal',true)),makeButton('審核背板圖片',()=>openImageModule("manage")),makeButton('管理授權',()=>adminGrants()),makeButton('志工申請審核',()=>adminVolunteer(false)),makeButton('志工資格管理',()=>adminVolunteer(true)));}const items=[['觀察名單',()=>adminWatchlist()],['會員審核',adminApplications],['邀請碼申領審核',adminInviteRequests],...(currentProfile.role==='L5'?[['直接建立邀請碼',adminCreateCode]]:[]),['邀請碼管理',adminCodes],['會員管理',adminMembers],['檢舉審核',()=>adminCases(false)],...(currentProfile.role==='L5'?[['管理員檢舉案件',()=>adminCases(true)]]:[]),['全站設定',adminSettings],['管理紀錄',()=>showRows('管理紀錄',()=>rpc('admin_get_audit_logs'))]];const gates={'觀察名單':'watchlist.view','會員審核':'membership.review','邀請碼申領審核':'invite.review','直接建立邀請碼':'invite.create','邀請碼管理':'invite.view','會員管理':'member.view','檢舉審核':'report.view','管理員檢舉案件':'report.view','管理紀錄':'audit.view_scoped'};for(const [l,f] of items)if(l==='全站設定'?currentProfile.role==='L5':managementPermissions.has(gates[l]))root.append(makeButton(l,f));}
-async function adminR10Batch() {
-  const [batch,candidates] = await Promise.all([
-    rpc("admin_get_r10_invite_batch"),
-    rpc("admin_list_r10_seat_release_candidates")
-  ]);
-  openModal("R10 封測名額",'<div id="r10BatchDetails"></div>');
-  const root = $("r10BatchDetails");
-  communityText(root,"p",batch.phase ? "目前開放第 "+batch.phase+" 階段" : "封測名額尚未啟用");
-  for (const phase of batch.phases) {
-    const card = communityText(root,"article","");
-    card.className = "feature-card";
-    communityText(card,"h3","第 "+phase.phase+" 階段（"+phase.limit+" 人）");
-    communityText(card,"p","已配置 "+(phase.reserved+phase.occupied)+" · 未使用有效配額 "+phase.reserved+" · 註冊占位 "+phase.occupied+" · 已核准 "+phase.approved);
-    communityText(card,"p","可核發 "+phase.available+" · 占位尚未核准 "+phase.needs_resolution);
-  }
-  communityText(root,"p","待處理邀請碼申領："+batch.pending_invite_requests);
-  if (batch.phase) {
-    communityText(root,"h3","可人工釋出的名額");
-    if (!candidates.length) communityText(root,"p","目前沒有符合條件的會員。");
-    for (const member of candidates) {
-      const card = communityText(root,"article","");
-      card.className = "feature-card";
-      const eligibility = member.eligibility==="rejected" ? "申請遭拒" : "滿 7 天未驗證 Email";
-      communityText(card,"p",member.member_no+" · "+member.display_name+" · "+eligibility);
-      action(card,"釋出名額",async()=>{
-        if (!confirm("釋出後，原申請不能再核准。確定釋出這個名額？")) return;
-        const reason = askReason();
-        if (!reason) return;
-        await rpc("admin_release_r10_seat",{p_user_id:member.user_id,p_reason:reason});
-        showToast("已釋出一個 R10 名額");
-        await adminR10Batch();
-      });
-    }
-  }
-  root.append(makeButton("返回管理入口",adminHome));
-  const canAdvance = batch.phase===0 || (batch.phase===1 && batch.phases[0].approved===25);
-  if (canAdvance) {
-    const target = batch.phase+1;
-    action(root,"開啟第 "+target+" 階段",async()=>{
-      const reason = askReason();
-      if (!reason) return;
-      if (target===1 && !confirm("開啟後，啟用前發出的邀請碼將無法用於 R10 註冊。確定開啟？")) return;
-      await rpc("admin_advance_r10_invite_batch",{p_target:target,p_reason:reason});
-      await adminR10Batch();
-    });
-  }
-}
+async function adminHome(){if(!currentUser)return showToast('請先登入管理員帳號');const t=scope();await loadCurrentProfileForDanmaku();requireScope(t);if(currentProfile?.status!=='active'||!managementPermissions.size)return showToast('無管理權限');openModal('基地管理入口','<p class="muted">管理後台 · R9 整合測試</p><div id="adminActions"></div><p class="notice">每筆檢舉即進入人工審核。</p>');const root=$('adminActions');if(currentProfile.role==='L5'&&currentProfile.member_no==='000001'){root.append(makeButton('聯絡訊息',()=>openMemberSupport(false,true)),makeButton('處分申訴案件',()=>openMemberSupport(true,true)),makeButton('公告管理',()=>openCommunity('announcement',true)),makeButton('公共議題審核',()=>openCommunity('issue',true)),makeButton('活動紀錄審核',()=>openCommunity('activity',true)),makeButton('行動提案審核',()=>openCommunity('proposal',true)),makeButton('審核背板圖片',()=>openImageModule("manage")),makeButton('管理授權',()=>adminGrants()),makeButton('志工申請審核',()=>adminVolunteer(false)),makeButton('志工資格管理',()=>adminVolunteer(true)));}const items=[['觀察名單',()=>adminWatchlist()],['會員審核',adminApplications],['邀請碼申領審核',adminInviteRequests],...(currentProfile.role==='L5'?[['直接建立邀請碼',adminCreateCode]]:[]),['邀請碼管理',adminCodes],['會員管理',adminMembers],['檢舉審核',()=>adminCases(false)],...(currentProfile.role==='L5'?[['管理員檢舉案件',()=>adminCases(true)]]:[]),['全站設定',adminSettings],['管理紀錄',()=>showRows('管理紀錄',()=>rpc('admin_get_audit_logs'))]];const gates={'觀察名單':'watchlist.view','會員審核':'membership.review','邀請碼申領審核':'invite.review','直接建立邀請碼':'invite.create','邀請碼管理':'invite.view','會員管理':'member.view','檢舉審核':'report.view','管理員檢舉案件':'report.view','管理紀錄':'audit.view_scoped'};for(const [l,f] of items)if(l==='全站設定'?currentProfile.role==='L5':managementPermissions.has(gates[l]))root.append(makeButton(l,f));}
 async function adminApplications(){
  const profiles=await query('profiles','id,member_no,display_name,status',q=>q.eq('status','pending').order('member_no'));
  const apps=await query('membership_applications','*',q=>q.eq('status','pending').order('created_at'));
