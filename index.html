@@ -2117,7 +2117,7 @@ async function showNewsBackdrop(target,advance) {
   if (target.dataset.newsUrl && !advance) return true;
   for (let i=0;i<backdropNews.length;i++) {
     const row = backdropNews[(start+i)%backdropNews.length];
-    if (row.url===target.dataset.newsUrl) return true;
+    if (row.url===target.dataset.newsUrl) continue;
     const image = await loadNewsImage(row.image,row.caption);
     const displayImage = image ?? (row.fallbackImage ? await loadNewsImage(row.fallbackImage,row.caption) : null);
     if (!displayImage) continue;
@@ -2127,6 +2127,10 @@ async function showNewsBackdrop(target,advance) {
     lastNewsUrl = row.url;
     newsBeforeSubmission--;
     delete target.dataset.imageId;
+    return true;
+  }
+  if (target.dataset.newsUrl) {
+    newsBeforeSubmission--;
     return true;
   }
   return false;
