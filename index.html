@@ -692,6 +692,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
     <section class="drawer-section" aria-labelledby="drawerGroup1">
       <h3 class="nav-group" id="drawerGroup1">公共參與</h3>
       <button class="nav-button" onclick="openModule('issues')">公共議題</button>
+      <button class="nav-button" onclick="openImageModule('public',0,true).catch(error=>showToast(error.message))">台派商家與創作</button>
       <button class="nav-button" onclick="openModule('proposals')">公民行動提案</button>
       <button class="nav-button" onclick="openModule('activities')">活動與參與紀錄</button>
       <button class="nav-button" onclick="openModule('volunteers')">志工招募專區</button>
@@ -1975,16 +1976,20 @@ async function prepareBackdrop(file) {
   }
 }
 
-async function openImageModule(kind="public",offset=0) {
+async function openImageModule(kind="public",offset=0,promotion=false) {
   await communityAuthReady;
-  const rows = await rpc("list_backdrop_images",{p_scope:kind,p_offset:offset});
-  const title = kind==="manage" ? "審核背板圖片" : kind==="mine" ? "我的圖片投稿" : "彈幕背板圖片";
+  const rows = await rpc("list_backdrop_entries",{p_scope:kind,p_offset:offset,p_promotion:kind==="manage" ? null : promotion});
+  const title = kind==="manage" ? "審核背板圖片" : kind==="mine" ? (promotion ? "我的推廣投稿" : "我的圖片投稿") : (promotion ? "台派商家與創作" : "彈幕背板圖片");
   openModal(title,'<div id="backdropGallery"></div>');
   const target = $("backdropGallery");
+  if (kind==="public" && promotion) {
+    communityText(target,"p","台派商家與創作者的推廣資訊。正式會員可免費投稿，核准後刊登 30 天。");
+    target.append(makeButton("回報推廣內容",()=>openModule("contact")));
+  }
   if (kind==="public" && fullMember()) {
-    target.append(makeButton("投稿背板圖片",openBackdropSubmission),makeButton("我的投稿",()=>openImageModule("mine")));
+    target.append(makeButton(promotion ? "投稿推廣" : "投稿背板圖片",()=>openBackdropSubmission(promotion)),makeButton("我的投稿",()=>openImageModule("mine",0,promotion)));
   } else if (kind==="mine") {
-    target.append(makeButton("返回公開圖片",()=>openImageModule()));
+    target.append(makeButton("返回公開圖片",()=>openImageModule("public",0,promotion)));
   } else if (kind==="manage") {
     target.append(makeButton("返回管理入口",adminHome));
   }
@@ -1997,7 +2002,20 @@ async function openImageModule(kind="public",offset=0) {
     const card = communityText(target,"article","");
     card.className = "feature-card";
     communityText(card,"p",row.description);
-    if (kind!=="public") communityText(card,"p",backdropStatuses[row.status]);
+    if (row.promotion) {
+      communityText(card,"p","推廣");
+      if (row.promotion_url) appendPromotionLink(card,row.promotion_url);
+    }
+    if (kind!=="public") {
+      const expired = row.expires_at && Date.parse(row.expires_at)<=Date.now();
+      communityText(card,"p",expired ? "刊登已截止" : backdropStatuses[row.status]);
+      if (row.expires_at) {
+        const end = new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",dateStyle:"medium",timeStyle:"short"}).format(new Date(row.expires_at));
+        communityText(card,"p","刊登截止｜"+end+"（台灣時間）");
+      } else if (row.promotion && row.status==="pending") {
+        communityText(card,"p","審核中。核准後刊登 30 天，截止日期會顯示在這裡。");
+      }
+    }
     if (row.status==="pending" || row.status==="published") {
       card.append(makeButton("查看圖片",async () => {
         const url = backdropDataUrl(await rpc("get_backdrop_image",{p_id:row.id}));
@@ -2021,23 +2039,45 @@ async function openImageModule(kind="public",offset=0) {
       }));
     }
   }
-  if (offset>0) target.append(makeButton("上一頁",()=>openImageModule(kind,Math.max(0,offset-20))));
-  if (kind!=="public" && rows.length===20) target.append(makeButton("下一頁",()=>openImageModule(kind,offset+20)));
+  if (offset>0) target.append(makeButton("上一頁",()=>openImageModule(kind,Math.max(0,offset-20),promotion)));
+  if (rows.length===20) target.append(makeButton("下一頁",()=>openImageModule(kind,offset+20,promotion)));
 }
 
-function openBackdropSubmission() {
-  openModal("投稿背板圖片",'<form id="backdropForm"><p>請上傳可公開且你有權使用的圖片。通過審核後才會公開。</p><label for="imageFile">JPG、PNG、WebP（最多 5 MB）</label><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" required><label for="imageDescription">圖片說明</label><textarea id="imageDescription" maxlength="240" required></textarea><button id="imageSubmit" class="primary">送交審核</button></form>');
+function appendPromotionLink(parent,value) {
+  try {
+    const url = new URL(value);
+    if (!["https:","http:"].includes(url.protocol) || url.username || url.password) return;
+    const link = communityText(parent,"a","前往商家或創作者網站");
+    link.href = url.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer sponsored";
+  } catch {
+    return;
+  }
+}
+
+function openBackdropSubmission(promotion=false) {
+  const promotionFields = promotion ? '<label for="promotionUrl">宣傳連結（選填）</label><input id="promotionUrl" type="url" maxlength="2048" placeholder="https://"><p>核准後免費刊登 30 天，實際截止日期可在「我的投稿」查看。</p>' : '';
+  openModal(promotion ? "投稿推廣" : "投稿背板圖片",'<form id="backdropForm"><p>請上傳可公開且你有權使用的圖片。通過審核後才會公開。</p><label for="imageFile">圖片必填 · JPG、PNG、WebP（最多 5 MB）</label><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" required><label for="imageDescription">'+ (promotion ? '商家或創作者名稱與簡介' : '圖片說明') + '</label><textarea id="imageDescription" maxlength="240" required></textarea>'+promotionFields+'<button id="imageSubmit" class="primary">送交審核</button></form>');
   $("backdropForm").onsubmit = event => {
     event.preventDefault();
     runAction($("imageSubmit"),async () => {
       const guard = scope();
       const description = $("imageDescription").value.trim();
       if (!description) throw Error("請填寫圖片說明");
+      const link = $("promotionUrl")?.value.trim() || "";
+      let url = null;
+      if (link) {
+        try { url = new URL(link); } catch { throw Error("請輸入完整的宣傳網址"); }
+        if (!["https:","http:"].includes(url.protocol) || url.username || url.password) throw Error("宣傳連結限一般 HTTP 或 HTTPS 網址");
+      }
       const jpeg = await prepareBackdrop($("imageFile").files[0]);
       requireScope(guard);
-      await rpc("submit_backdrop_image",{p_description:description,p_jpeg:jpeg});
-      showToast("圖片已送交審核");
-      await openImageModule("mine");
+      const fields = {p_description:description,p_jpeg:jpeg};
+      if (promotion) await rpc("submit_backdrop_promotion",{...fields,p_url:url?.href ?? null});
+      else await rpc("submit_backdrop_image",fields);
+      showToast(promotion ? "推廣已送審，核准後刊登 30 天" : "圖片已送交審核");
+      await openImageModule("mine",0,promotion);
     });
   };
 }
@@ -2053,7 +2093,7 @@ let backdropNews = [];
 let newsBackdropExpires = 0;
 let backdropTimer;
 let lastNewsUrl;
-let newsBeforeSubmission = 2 + Math.floor(Math.random()*2);
+let newsBeforeSubmission = 2;
 let shownSubmissionIds = new Set();
 
 function showBackdropCard(target,image,row) {
@@ -2064,7 +2104,9 @@ function showBackdropCard(target,image,row) {
   if (row.date) {
     communityText(caption,"time",row.date).setAttribute("datetime",row.date);
   }
+  if (row.promotion) communityText(caption,"strong","推廣");
   communityText(caption,"p",row.caption);
+  if (row.promotion_url) appendPromotionLink(caption,row.promotion_url);
   if (row.url) {
     const link = communityText(caption,"a","原文及圖片來源｜"+row.credit);
     link.href = row.url;
@@ -2138,8 +2180,10 @@ async function showNewsBackdrop(target,advance) {
 
 async function showSubmittedBackdrop(target) {
   if (!backendReady()) return false;
-  const {data:rows,error} = await supabaseClient.rpc("list_backdrop_images");
-  if (error || !rows?.length) return false;
+  const responses = await Promise.all([false,true].map(promotion=>
+    supabaseClient.rpc("list_backdrop_entries",{p_promotion:promotion})));
+  const rows = responses.flatMap(({data})=>data ?? []);
+  if (!rows.length) return false;
   if (rows.every(row=>shownSubmissionIds.has(row.id))) shownSubmissionIds.clear();
   const candidates = rows.filter(row=>!shownSubmissionIds.has(row.id) && row.id!==target.dataset.imageId);
   while (candidates.length) {
@@ -2149,7 +2193,7 @@ async function showSubmittedBackdrop(target) {
       if (error || !data) continue;
       const image = await loadNewsImage(backdropDataUrl(data),next.description);
       if (!image) continue;
-      showBackdropCard(target,image,{caption:next.description});
+      showBackdropCard(target,image,{...next,caption:next.description});
       delete target.dataset.newsUrl;
       target.dataset.imageId = next.id;
       shownSubmissionIds.add(next.id);
@@ -2169,7 +2213,7 @@ async function refreshBackdrop(advance) {
     if (!advance && (target.dataset.newsUrl || target.dataset.imageId)) return;
     const submissionDue = newsBeforeSubmission<=0;
     if (submissionDue) {
-      newsBeforeSubmission = 2 + Math.floor(Math.random()*3);
+      newsBeforeSubmission = 3;
       if (await showSubmittedBackdrop(target)) return;
     }
     if (await showNewsBackdrop(target,advance)) return;
@@ -2188,7 +2232,7 @@ function scheduleBackdrop() {
       await refreshBackdrop(true);
     }
     scheduleBackdrop();
-  },15000);
+  },6000);
 }
 document.addEventListener("visibilitychange",()=>refreshBackdrop(false));
 
