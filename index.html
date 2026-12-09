@@ -611,25 +611,24 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
   <nav class="drawer-nav">
     <div class="nav-group">認識基地</div>
     <button class="nav-button" onclick="openModule('about')">關於台派基地</button>
-    <button class="nav-button" onclick="openModule('contact')">聯絡我們</button>
-    <button class="nav-button" onclick="openModule('appeals')">處分申訴</button>
     <button class="nav-button" onclick="openModule('announcements')">基地公告</button>
+    <button class="nav-button" onclick="openModule('contact')">聯絡我們</button>
+
+    <div class="nav-group">公共資訊</div>
     <button class="nav-button" onclick="openModule('news')">每日新聞中心</button>
-    <button class="nav-button" onclick="openModule('images')">彈幕背板圖片</button>
+    <button class="nav-button" onclick="openModule('issues')">公共議題</button>
+    <button class="nav-button" onclick="openModule('history')">台灣民主之路</button>
 
     <div class="nav-group">公共參與</div>
-    <button class="nav-button" onclick="openModule('issues')">公共議題</button>
     <button class="nav-button" onclick="openModule('proposals')">公民行動提案</button>
     <button class="nav-button" onclick="openModule('activities')">活動與參與紀錄</button>
     <button class="nav-button" onclick="openModule('volunteers')">志工招募專區</button>
-
-    <div class="nav-group">社群功能</div>
-
-    <button class="nav-button" onclick="openModule('history')">台灣歷史資料</button>
+    <button class="nav-button" onclick="openModule('images')">彈幕背板圖片</button>
 
     <div class="nav-group">會員與管理</div>
     <button class="nav-button" onclick="openAuth()">會員登入／註冊</button>
     <button class="nav-button" onclick="closeDrawer();openInviteClaim()">申領邀請碼</button>
+    <button class="nav-button" onclick="openModule('appeals')">處分申訴</button>
     <button class="nav-button" onclick="openModule('report')">檢舉與內容管理</button>
     <button class="nav-button" onclick="closeDrawer();runAction(null,adminHome)">基地管理入口</button>
 
@@ -1549,7 +1548,7 @@ function openModule(module) {
       `
     },
     history:{
-      title:"台灣歷史資料",
+      title:"台灣民主之路",
       body:`
         <p>點選十年區間，查閱台灣的政治、社會、產業與文化紀事。</p>
         <p>延伸閱讀 <a href="https://historytimeline.hle.com.tw/" target="_blank" rel="noopener noreferrer">台灣歷史年表</a> · <a href="https://www.nmth.gov.tw/" target="_blank" rel="noopener noreferrer">台灣歷史概覽</a></p>
