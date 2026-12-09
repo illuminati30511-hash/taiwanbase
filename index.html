@@ -544,6 +544,21 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .light-theme .feature-card {background:var(--surface)}
 .light-theme .live-notice {background:var(--surface)}
 .light-theme .live-notice time {color:var(--subtitle)}
+
+.drawer-section + .drawer-section{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.drawer-section .nav-group{margin:0 0 3px}
+.drawer-section .nav-button{padding-block:9px;min-height:38px}
+.news-columns{display:grid;gap:14px}
+.news-column{min-width:0}
+.news-column>h3{margin:0 0 8px;color:var(--section)}
+.news-column .feature-card{padding:10px 12px}
+.news-column .feature-card p{margin:3px 0 0;font-size:12px}
+@media(min-width:761px){
+  .modal:has(#newsList){width:min(1060px,94vw);max-width:none}
+  .news-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.registration-details{border:1px solid var(--line);padding:10px;margin:10px 0}
+.registration-details summary{cursor:pointer;color:var(--accent)}
 </style>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <style>#authCaptcha{max-width:100%;margin:12px 0} #authCaptchaStatus{overflow-wrap:anywhere} .form-actions button:disabled{opacity:.45;cursor:not-allowed}</style>
@@ -665,31 +680,40 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
     <button onclick="closeDrawer()">✕</button>
   </div>
 
-  <nav class="drawer-nav">
-    <div class="nav-group">認識基地</div>
-    <button class="nav-button" onclick="openModule('about')">關於台派基地</button>
-    <button class="nav-button" onclick="openModule('contact')">聯絡我們</button>
-    <button class="nav-button" onclick="openModule('appeals')">處分申訴</button>
-    <button class="nav-button" onclick="openModule('announcements')">基地公告</button>
-    <button class="nav-button" onclick="openModule('news')">每日新聞中心</button>
-    <button class="nav-button" onclick="openModule('images')">彈幕背板圖片</button>
-
-    <div class="nav-group">公共參與</div>
-    <button class="nav-button" onclick="openModule('issues')">公共議題</button>
-    <button class="nav-button" onclick="openModule('proposals')">公民行動提案</button>
-    <button class="nav-button" onclick="openModule('activities')">活動與參與紀錄</button>
-    <button class="nav-button" onclick="openModule('volunteers')">志工招募專區</button>
-
-    <div class="nav-group">社群功能</div>
-
-    <button class="nav-button" onclick="openModule('history')">台灣歷史資料</button>
-
-    <div class="nav-group">會員與管理</div>
-    <button class="nav-button" onclick="openAuth()">會員登入／註冊</button>
-    <button class="nav-button" onclick="closeDrawer();openInviteClaim()">申領邀請碼</button>
-    <button class="nav-button" onclick="openModule('report')">檢舉與內容管理</button>
-    <button class="nav-button" onclick="closeDrawer();runAction(null,adminHome)">基地管理入口</button>
-
+  <nav class="drawer-nav" aria-label="基地功能">
+    <section class="drawer-section" aria-labelledby="drawerGroup0">
+      <h3 class="nav-group" id="drawerGroup0">基地資訊</h3>
+      <button class="nav-button" onclick="openModule('about')">關於台派基地</button>
+      <button class="nav-button" onclick="openModule('announcements')">基地公告</button>
+      <button class="nav-button" onclick="openModule('news')">每日新聞中心</button>
+      <button class="nav-button" onclick="openModule('history')">台灣歷史資料</button>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawerGroup1">
+      <h3 class="nav-group" id="drawerGroup1">公共參與</h3>
+      <button class="nav-button" onclick="openModule('issues')">公共議題</button>
+      <button class="nav-button" onclick="openModule('proposals')">公民行動提案</button>
+      <button class="nav-button" onclick="openModule('activities')">活動與參與紀錄</button>
+      <button class="nav-button" onclick="openModule('volunteers')">志工招募專區</button>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawerGroup2">
+      <h3 class="nav-group" id="drawerGroup2">社群展示</h3>
+      <button class="nav-button" onclick="openModule('images')">背板圖片與投稿</button>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawerGroup3">
+      <h3 class="nav-group" id="drawerGroup3">帳號與邀請</h3>
+      <button class="nav-button" onclick="openAuth()">會員登入／註冊</button>
+      <button class="nav-button" onclick="closeDrawer();openInviteClaim()">申領邀請碼</button>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawerGroup4">
+      <h3 class="nav-group" id="drawerGroup4">協助與安全</h3>
+      <button class="nav-button" onclick="openModule('contact')">聯絡我們</button>
+      <button class="nav-button" onclick="openModule('report')">檢舉與內容管理</button>
+      <button class="nav-button" onclick="openModule('appeals')">處分申訴</button>
+    </section>
+    <section class="drawer-section" aria-labelledby="drawerGroup5">
+      <h3 class="nav-group" id="drawerGroup5">站務管理</h3>
+      <button class="nav-button" onclick="openModule('admin')">基地管理入口</button>
+    </section>
   </nav>
 </aside>
 
@@ -1140,11 +1164,11 @@ function openGuide(){
  closeDrawer();openModal("使用說明",`<div class="notice">第一次來基地？不用急著註冊，先看看大家在聊什麼。本站仍在測試開發中，未接通的功能會明確標示。</div>
  <h3>01｜怎麼使用首頁？</h3><p>上方基地快訊可以手動暫停或繼續。左下角選單可開啟各功能；右側即時留言與中央彈幕共用底部輸入列。關閉彈幕不會停止右側留言。右下齒輪可以調整介面色彩。</p><p>即時留言顯示最近 30 分鐘，消失不代表資料已刪除。重新整理不會重播歷史彈幕。</p>
  <h3>02｜訪客與會員有什麼差別？</h3><div class="feature-card"><strong>訪客</strong><p>可以閱讀公開資訊、觀看留言與彈幕、調整個人介面。不能發送留言或申領邀請碼。</p><strong>已啟用會員</strong><p>可以發送最多 200 字的留言，；正式會員可申領邀請碼（人工審核）。可使用讚、倒讚及檢舉；其他投稿功能仍在開發。</p></div>
- <h3>03｜如何成為會員？</h3><p>點右上角身分按鈕，公測使用 Email、密碼與暱稱註冊；非公測模式需有效邀請碼，依提示完成驗證及人工審核。既有會員登入不用邀請碼。待審核或停權帳號只能瀏覽，不能發送留言。請勿分享密碼或驗證信。</p>
+ <h3>03｜如何成為會員？</h3><p>點右上角身分按鈕，公測使用 Email、密碼與暱稱註冊；非公測模式需有效邀請碼，註冊時一併填寫申請，完成 Email 驗證後等待人工審核。既有會員登入不用邀請碼。待審核或停權帳號只能瀏覽，不能發送留言。請勿分享密碼或驗證信。</p>
  <h3>04｜社群基本規範</h3><p>歡迎討論公共議題，也可以不同意別人的觀點。基地尊重台灣民主制度、人民自主決定權、自由、人權與法治。請勿洗版、惡意引戰、針對個人進行羞辱或騷擾、冒用身分、使用假帳號或機器人協同操弄、散布他人個資或發布違法內容。正常的公共人物及政策評論不屬於針對個人的違規行為。引用資訊請盡量附來源。請使用暱稱，不使用自己或他人的真實全名。</p>
  <h3>05｜讚、倒讚與檢舉</h3><p>每位會員對每則留言只能選一種評價，可取消或切換。旗幟圖示是檢舉入口；不同意觀點不等於違規。疑似水軍或機器人請提供具體異常行為或佐證，不以政治觀點差異判定。每位會員對同一留言限檢舉一次，不得濫用。檢舉交由管理員審核，不公開檢舉者或檢舉數量；倒讚不計入檢舉門檻。檢舉間隔3秒，每小時最多20筆。</p>
  <h3>06｜會員權益與隱私</h3><p>會員可以在規範內自由交流，並依功能開放進度參與公共討論。暱稱每 60 天修改一次由資料庫執行。公開留言不是私人訊息，請勿張貼敏感資料。登入後可透過聯絡入口回報帳號問題，或從功能選單提出處分申訴。</p>
- <h3>07｜開發中的功能</h3><p>新聞、提案、活動、志工、圖片審核及管理後台仍需逐項確認或接通。介面預覽不代表申請已送出，也不代表功能已正式開放。</p><div class="form-actions"><button class="primary" onclick="closeModal()">了解了</button></div>`);
+ <h3>07｜開發中的功能</h3><p>新聞、提案、活動、志工、圖片審核及管理後台仍需逐項確認或接通。介面預覽不代表申請已送出，也不代表功能已正式開放。</p><div class="form-actions"><button class="primary" onclick="closeModal()">關閉</button></div>`);
 }
 /* 即時留言：前端展示模式 */
 function addChatItem(item) {
@@ -1341,7 +1365,7 @@ function handleAuthReturn(event,session,epoch) {
     closeDrawer();
     const pendingMembership = currentProfile?.status === "pending";
     openAuthModal("Email 驗證成功",pendingMembership
-      ? '<p>你的 Email 已驗證，接下來可提交會員資格申請。</p><button class="primary" onclick="pendingApplication()">會員資格申請</button>'
+      ? '<p>你的 Email 已驗證。你可以查看會員申請進度。</p><button class="primary" onclick="pendingApplication()">查看申請進度</button>'
       : '<p>你的 Email 已驗證，可以查看會員帳號。</p><button class="primary" onclick="openAuth()">查看會員帳號</button>');
     return;
   }
@@ -1425,6 +1449,13 @@ function openAuth() {
     <div class="form-group"><label for="authEmail">Email</label><input id="authEmail" type="email" placeholder="輸入電子郵件"></div>
     <div class="form-group"><label>密碼</label><input id="authPassword" type="password" placeholder="至少 8 個字元"></div>
     <div class="form-group"><label>暱稱（新會員）</label><input id="authDisplayName" maxlength="20"></div>${betaMode()?"":'<div class="form-group"><label>邀請碼</label><input id="authInvite" placeholder="輸入管理員核發的邀請碼"></div>'}
+    ${betaMode() ? "" : `<details class="registration-details" id="authMembershipDetails">
+      <summary>首次註冊需填寫的會員申請</summary>
+      <label for="authApplyReason">申請理由（必填）</label><textarea id="authApplyReason" maxlength="3000"></textarea>
+      <label for="authApplyExperience">參與經驗（選填）</label><textarea id="authApplyExperience" maxlength="5000"></textarea>
+      <label class="report-option"><input type="checkbox" id="authAgreeRules">同意社群規範</label>
+      <label class="report-option"><input type="checkbox" id="authAgreeValues">認同台灣民主、自由、人權與自主決定權</label>
+    </details>`}
     <div id="authCaptcha"></div><p id="authCaptchaStatus" class="muted small" role="status"></p>
     <div class="form-actions">
       <button id="authLoginButton" disabled onclick="signIn()">登入</button>
@@ -1479,6 +1510,21 @@ async function signUp() {
     return showToast("密碼至少需要 8 個字元");
   }
 
+  const application = beta ? null : {
+    reason:$("authApplyReason")?.value.trim() || "",
+    participation_experience:$("authApplyExperience")?.value.trim() || "",
+    community_rules_agreement:$("authAgreeRules")?.checked === true,
+    taiwan_values_agreement:$("authAgreeValues")?.checked === true
+  };
+  if (application && (!application.reason || !application.community_rules_agreement || !application.taiwan_values_agreement)) {
+    const details = $("authMembershipDetails");
+    if (details) details.open = true;
+    const missing = !application.reason ? "authApplyReason" :
+      !application.community_rules_agreement ? "authAgreeRules" : "authAgreeValues";
+    $(missing)?.focus();
+    return showToast("請填寫申請理由並勾選兩項同意。");
+  }
+
   const captchaToken = beginAuthAttempt(); if(!captchaToken) return;
   showToast(beta?"正在建立公測帳號…":"正在驗證邀請碼並建立帳號…");
 
@@ -1491,7 +1537,7 @@ async function signUp() {
         emailRedirectTo: new URL("/?auth=signup",location.origin).href,
         data: {
           display_name: displayName,
-          ...(beta ? {} : {invite_code: invite})
+          ...(beta ? {} : {invite_code:invite,membership_application:application})
         }
       }
     });
@@ -1507,11 +1553,10 @@ async function signUp() {
       updateAuthStatus();
       closeModal();
       if(beta){showToast("公測帳號已建立");return;}
-      showToast("註冊成功，請完成會員資格申請");
-      return await pendingApplication();
+      return openAuthModal("會員申請已送出", "<p>請等候管理員審核。</p>");
     }
 
-    showToast("帳號建立成功！請驗證 Email，登入後完成會員資格申請");
+    openAuthModal("請驗證 Email", "<p>帳號已建立。請到信箱點選確認連結，完成後管理員即可審核。</p>");
   } catch (err) {
     console.error("註冊發生錯誤：", err);
     showToast("註冊發生錯誤：" + err.message);
@@ -1586,20 +1631,22 @@ async function refreshTickerNews() {
 }
 
 async function openNews() {
-  openModal("每日新聞中心", '<div id="newsList" aria-live="polite"><p>正在取得新聞標題…</p></div>');
+  openModal("每日新聞中心", '<div id="newsList" class="news-columns" aria-live="polite"><p>正在取得新聞標題…</p></div>');
   const root = $("newsList");
   try {
     const sections = await getNews();
     if (!root.isConnected) return;
     root.replaceChildren();
     for (const section of sections) {
-      communityText(root, "h3", section.label);
-      if (section.archived) communityText(root,"p","來源暫時無法讀取，以下是最近一次每日擷取的標題。");
+      const column = communityText(root, "section", "");
+      column.className = "news-column";
+      communityText(column, "h3", section.label);
+      if (section.archived) communityText(column,"p","來源暫時無法讀取，以下是最近一次每日擷取的標題。");
       if (!section.available || !section.items.length) {
-        communityText(root, "p", section.available ? "目前沒有近期新聞。" : "這個來源暫時無法讀取。");
+        communityText(column, "p", section.available ? "目前沒有近期新聞。" : "這個來源暫時無法讀取。");
       }
       for (const item of section.items) {
-        const card = communityText(root, "article", "");
+        const card = communityText(column, "article", "");
         card.className = "feature-card";
         const link = communityText(card, "a", item.title);
         link.href = item.url;
@@ -1934,11 +1981,15 @@ async function openImageModule(kind="public",offset=0) {
   openModal(title,'<div id="backdropGallery"></div>');
   const target = $("backdropGallery");
   if (kind==="public" && fullMember()) {
-    target.append(makeButton("投稿圖片",openBackdropSubmission),makeButton("我的投稿",()=>openImageModule("mine")));
+    target.append(makeButton("投稿背板圖片",openBackdropSubmission),makeButton("我的投稿",()=>openImageModule("mine")));
   } else if (kind==="mine") {
     target.append(makeButton("返回公開圖片",()=>openImageModule()));
   } else if (kind==="manage") {
     target.append(makeButton("返回管理入口",adminHome));
+  }
+  if (kind==="public" && !fullMember()) {
+    communityText(target,"p","正式會員啟用後，可從此處投稿背板圖片。投稿經審核後才會公開。");
+    if (!currentUser) target.append(makeButton("登入會員",openAuth));
   }
   if (!rows.length) communityText(target,"p",kind==="public" ? "目前沒有已公開的圖片。" : "目前沒有資料。");
   for (const row of rows) {
@@ -2170,7 +2221,7 @@ const reasonCodes=['suspected_bot','disruption','personal_targeting','spam','mis
 async function openReportPreview(item){if(currentUser){try{const rows=await rpc('get_my_reported_danmaku',{p_danmaku_ids:[item.id]});if(rows.length){await refreshReported();return showToast('你已經檢舉過此留言');}}catch(e){return showToast(e.message);}}if(currentProfile?.status!=='active')return showToast('僅開放已啟用會員');openModal('檢舉留言',`<p>${escapeHTML(item.message)}</p><p>依具體行為檢舉，政治觀點不同不等於違規。</p>${reasons.map((r,i)=>`<label class="report-option"><input type="radio" name="reportReason" value="${i}">${r}</label>`).join('')}<textarea id="reportNote" maxlength="500" placeholder="補充說明（選填）"></textarea><button id="submitReport">送出檢舉</button>`);$('submitReport').onclick=()=>runAction($('submitReport'),async()=>{const r=document.querySelector('input[name=reportReason]:checked');if(!r)throw Error('請選擇原因');await rpc('report_danmaku',{p_danmaku_id:item.id,p_reason:reasonCodes[Number(r.value)],p_detail:$('reportNote').value.trim()||null});closeModal();await refreshReported();showToast('檢舉已送交人工審核');});}
 async function saveNickname(){await runAction(null,async()=>{await rpc('change_display_name',{p_display_name:$('nicknameInput').value.trim()});await loadCurrentProfileForDanmaku();updateAuthStatus();$('nicknameInput').value=currentProfile?.display_name||'';showToast('暱稱已更新；新留言使用新暱稱');});}
 async function loadPublicSettings(){try{const rows=await query('site_settings_public','key,value');window.publicSettings=Object.fromEntries(rows.map(r=>[r.key,r.value]));settingsReady=true;}catch(e){settingsReady=false;console.warn(e);}}
-const oldOpenAuth=openAuth;openAuth=async function(){if(!currentUser){const t=scope();await loadPublicSettings();if(!validScope(t))return;return oldOpenAuth();}const t=scope();await loadCurrentProfileForDanmaku();requireScope(t);oldOpenAuth();const box=document.createElement('div');box.className='form-actions';if(currentProfile?.status==='pending')box.append(makeButton('會員資格申請',pendingApplication));if(fullMember())box.append(makeButton('我的邀請碼',myInvites));box.append(makeButton('我的處分',()=>showRows('我的處分',()=>rpc('get_my_sanctions'))));if(currentProfile?.role==='L5'&&currentProfile?.member_no==='000001')box.append(makeButton('最高管理員帳號救援',founderRecovery));$('modalBody').append(box);};
+const oldOpenAuth=openAuth;openAuth=async function(){if(!currentUser){const t=scope();await loadPublicSettings();if(!validScope(t))return;return oldOpenAuth();}const t=scope();await loadCurrentProfileForDanmaku();requireScope(t);oldOpenAuth();const box=document.createElement('div');box.className='form-actions';if(currentProfile?.status==='pending')box.append(makeButton('會員申請進度',pendingApplication));if(fullMember())box.append(makeButton('我的邀請碼',myInvites));box.append(makeButton('我的處分',()=>showRows('我的處分',()=>rpc('get_my_sanctions'))));if(currentProfile?.role==='L5'&&currentProfile?.member_no==='000001')box.append(makeButton('最高管理員帳號救援',founderRecovery));$('modalBody').append(box);};
 async function founderRecovery(){
  const uid=currentUser?.id;
  if(!uid||currentProfile?.role!=='L5'||currentProfile?.member_no!=='000001')throw Error('僅最高管理員本人可使用');
@@ -2198,7 +2249,7 @@ async function adminApplications(){
  const apps=await query('membership_applications','*',q=>q.eq('status','pending').order('created_at'));
  const map=new Map(profiles.map(p=>[p.id,p]));
  await showRows('會員審核',async()=>apps.map(a=>({...a,member_no:map.get(a.user_id)?.member_no,display_name:map.get(a.user_id)?.display_name})),(r,c)=>{for(const [l,d] of [['核准','approved'],['駁回','rejected']])action(c,l,async()=>{await rpc('review_membership_application',{p_application_id:r.id,p_decision:d,p_review_note:askReason()});await adminApplications();});});
- const root=$('dataRows');const heading=document.createElement('h3');heading.textContent='已註冊、尚未提交資格申請';root.append(heading);const submitted=new Set(apps.map(a=>a.user_id));if(profiles.length){const {data,error}=await supabaseClient.from('membership_applications').select('user_id').eq('status','pending').in('user_id',profiles.map(p=>p.id));if(error)throw error;for(const a of data||[])submitted.add(a.user_id);}const waiting=profiles.filter(p=>!submitted.has(p.id));if(!waiting.length){const p=document.createElement('p');p.textContent='目前沒有資料';root.append(p);}for(const r of waiting){const c=document.createElement('div');c.className='feature-card';c.textContent=r.member_no+'｜'+r.display_name+' — 尚未提交申請，不能核准';root.append(c);}const note=document.createElement('p');note.textContent='每區最多顯示200筆；請會員登入後提交資格申請。';root.append(note);
+ const root=$('dataRows');const heading=document.createElement('h3');heading.textContent='舊帳號待補申請資料';root.append(heading);const submitted=new Set(apps.map(a=>a.user_id));if(profiles.length){const {data,error}=await supabaseClient.from('membership_applications').select('user_id').eq('status','pending').in('user_id',profiles.map(p=>p.id));if(error)throw error;for(const a of data||[])submitted.add(a.user_id);}const waiting=profiles.filter(p=>!submitted.has(p.id));if(!waiting.length){const p=document.createElement('p');p.textContent='目前沒有資料';root.append(p);}for(const r of waiting){const c=document.createElement('div');c.className='feature-card';c.textContent=r.member_no+'｜'+r.display_name+' — 待補申請理由與同意';root.append(c);}const note=document.createElement('p');note.textContent='新版註冊會一併送審；舊帳號若缺申請資料，可從會員帳號的「會員申請進度」補齊。';root.append(note);
 }
 async function adminInviteRequests(){await showRows('邀請碼申請',()=>query('invite_code_requests','*',q=>q.eq('status','pending')),(r,c)=>{if(!currentUser||r.user_id===currentUser.id){const note=document.createElement('p');note.className='notice';note.textContent='本人申請，須由其他管理員審核';c.append(note);for(const label of ['核准','駁回']){const b=document.createElement('button');b.textContent=label;b.disabled=true;c.append(b);}return;}for(const [l,d] of [['核准','approved'],['駁回','rejected']])action(c,l,async()=>{if(!currentUser||r.user_id===currentUser.id)throw Error('不得審核自己的邀請碼申請');await rpc('review_invite_code_request',{p_request_id:r.id,p_decision:d,p_review_note:askReason()});await adminInviteRequests();});});}
 async function adminCreateCode(){
@@ -2308,6 +2359,7 @@ async function openCommunity(kind, manage = false, offset = 0, mine = false) {
   });
   openModal(communityTitles[kind] + (manage ? "管理" : mine ? "｜我的" + communityEntryNames[kind] : ""), '<div id="communityList"></div>');
   const root = $("communityList");
+  if (kind === "issue" && !manage && !mine) communityText(root,"p","彙整值得討論的公共議題與來源。正式會員可投稿，審核發布後可閱讀及表態；若已有具體行動構想，請使用公民行動提案。");
   if (manage) root.append(makeButton("返回管理入口", adminHome));
   if (mine) root.append(makeButton("返回" + communityTitles[kind], () => openCommunity(kind)));
   if (manage && kind === "announcement") root.append(makeButton("發布公告", () => communityForm(kind)));
