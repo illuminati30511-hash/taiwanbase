@@ -2316,8 +2316,28 @@ async function adminApplications(){
  const profiles=await query('profiles','id,member_no,display_name,status',q=>q.eq('status','pending').order('member_no'));
  const apps=await query('membership_applications','*',q=>q.eq('status','pending').order('created_at'));
  const map=new Map(profiles.map(p=>[p.id,p]));
- await showRows('會員審核',async()=>apps.map(a=>({...a,member_no:map.get(a.user_id)?.member_no,display_name:map.get(a.user_id)?.display_name})),(r,c)=>{for(const [l,d] of [['核准','approved'],['駁回','rejected']])action(c,l,async()=>{await rpc('review_membership_application',{p_application_id:r.id,p_decision:d,p_review_note:askReason()});await adminApplications();});});
+ await showRows('會員審核',async()=>apps.map(a=>({...a,member_no:map.get(a.user_id)?.member_no,display_name:map.get(a.user_id)?.display_name})),(row,card)=>{
+   card.append(makeButton('核准',()=>openMembershipReview(row,'approved')),
+     makeButton('駁回',()=>openMembershipReview(row,'rejected')));
+ });
  const root=$('dataRows');const heading=document.createElement('h3');heading.textContent='舊帳號待補申請資料';root.append(heading);const submitted=new Set(apps.map(a=>a.user_id));if(profiles.length){const {data,error}=await supabaseClient.from('membership_applications').select('user_id').eq('status','pending').in('user_id',profiles.map(p=>p.id));if(error)throw error;for(const a of data||[])submitted.add(a.user_id);}const waiting=profiles.filter(p=>!submitted.has(p.id));if(!waiting.length){const p=document.createElement('p');p.textContent='目前沒有資料';root.append(p);}for(const r of waiting){const c=document.createElement('div');c.className='feature-card';c.textContent=r.member_no+'｜'+r.display_name+' — 待補申請理由與同意';root.append(c);}const note=document.createElement('p');note.textContent='新版註冊會一併送審；舊帳號若缺申請資料，可從會員帳號的「會員申請進度」補齊。';root.append(note);
+}
+function openMembershipReview(application, decision) {
+ const label=decision==='approved'?'核准':'駁回';
+ openModal(label+'會員申請','<p id="membershipReviewTarget"></p><label for="membershipReviewNote">審核理由（必填）</label><textarea id="membershipReviewNote" maxlength="3000" required></textarea><div class="form-actions" id="membershipReviewActions"></div>');
+ $('membershipReviewTarget').textContent='操作對象：'+[application.member_no,application.display_name].filter(Boolean).join('｜');
+ const note=$('membershipReviewNote');
+ const reviewActions=$('membershipReviewActions');
+ reviewActions.append(makeButton('確認'+label,async()=>{
+   const reason=note.value.trim();
+   if(!reason){note.focus();return showToast('請填寫審核理由。');}
+   const t=scope();
+   await rpc('review_membership_application',{p_application_id:application.id,p_decision:decision,p_review_note:reason});
+   requireScope(t);
+   await adminApplications();
+   showToast('已'+label+'會員申請');
+ }),makeButton('返回會員審核',adminApplications));
+ note.focus();
 }
 async function adminInviteRequests(){await showRows('邀請碼申請',()=>query('invite_code_requests','*',q=>q.eq('status','pending')),(r,c)=>{if(!currentUser||r.user_id===currentUser.id){const note=document.createElement('p');note.className='notice';note.textContent='本人申請，須由其他管理員審核';c.append(note);for(const label of ['核准','駁回']){const b=document.createElement('button');b.textContent=label;b.disabled=true;c.append(b);}return;}for(const [l,d] of [['核准','approved'],['駁回','rejected']])action(c,l,async()=>{if(!currentUser||r.user_id===currentUser.id)throw Error('不得審核自己的邀請碼申請');await rpc('review_invite_code_request',{p_request_id:r.id,p_decision:d,p_review_note:askReason()});await adminInviteRequests();});});}
 async function adminCreateCode(){
