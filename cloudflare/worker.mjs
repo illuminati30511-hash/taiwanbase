@@ -265,9 +265,9 @@ async function legislatureLive(request, env) {
 const HOUR = 3600000;
 const snapshotMaxAge = 36 * HOUR;
 
-async function readSnapshot(env, key) {
+async function readSnapshot(env, key, now = Date.now()) {
   const snapshot = await env.NEWS_CACHE.get(key, "json");
-  return snapshot && Date.now() - snapshot.updatedAt <= snapshotMaxAge ? snapshot : null;
+  return snapshot && now - snapshot.updatedAt <= snapshotMaxAge ? snapshot : null;
 }
 
 
@@ -328,6 +328,27 @@ function displayPhoto(photo) {
   return {...photo, image:photo.image.replace(bbcThumbnail,"https://ichef.bbci.co.uk/ace/standard/1280/"), fallbackImage:photo.image};
 }
 
+// Cron owns snapshot writes. Public cache misses never fetch RSS or call Workers AI.
+const inflightRefreshes = new WeakMap();
+
+function refreshOnce(env, key, now, refresh) {
+  let inflight = inflightRefreshes.get(env.NEWS_CACHE);
+  if (!inflight) {
+    inflight = new Map();
+    inflightRefreshes.set(env.NEWS_CACHE,inflight);
+  }
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const task = (async()=>{
+    const previous = await readSnapshot(env,key,now);
+    if (previous && day.format(previous.updatedAt)===day.format(now)) return;
+    const snapshot = await refresh(env,now);
+    if (!snapshot) throw Error("No usable RSS data; previous snapshot retained");
+  })().finally(()=>inflight.delete(key));
+  inflight.set(key,task);
+  return task;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -339,7 +360,7 @@ export default {
     try {
       const now = Date.now();
       const previous = await readSnapshot(env, photos ? photosKey : "headlines");
-      const snapshot = previous || await (photos ? refreshPhotos : refreshHeadlines)(env,now);
+      const snapshot = previous;
       if (snapshot) return Response.json(photos ? {...snapshot,photos:snapshot.photos.map(displayPhoto)} : snapshot,{
         headers:{"Cache-Control":"public, max-age=120","X-Content-Type-Options":"nosniff"}
       });
@@ -351,9 +372,8 @@ export default {
     });
   },
   async scheduled(controller, env, ctx) {
-    const refresh = controller.cron === "0 0 * * *" ? refreshHeadlines : refreshPhotos;
-    ctx.waitUntil(refresh(env, Date.now()).then(snapshot=>{
-      if (!snapshot) throw Error("No usable RSS data; previous snapshot retained");
-    }));
+    const headlines = controller.cron === "0 0 * * *";
+    const key = headlines ? "headlines" : photosKey;
+    ctx.waitUntil(refreshOnce(env,key,controller.scheduledTime ?? Date.now(),headlines ? refreshHeadlines : refreshPhotos));
   }
 };
