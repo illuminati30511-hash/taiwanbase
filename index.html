@@ -545,7 +545,8 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .light-theme .live-notice {background:var(--surface)}
 .light-theme .live-notice time {color:var(--subtitle)}
 
-.drawer-section + .drawer-section{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.drawer-section + .drawer-section{margin-top:16px}
+.drawer-section .nav-button:last-child{border-bottom:0}
 .drawer-section .nav-group{margin:0 0 3px}
 .drawer-section .nav-button{padding-block:9px;min-height:38px}
 .news-columns{display:grid;gap:14px}
@@ -2051,6 +2052,9 @@ async function reviewBackdrop(id,status,jpeg,offset) {
 let backdropNews = [];
 let newsBackdropExpires = 0;
 let backdropTimer;
+let lastNewsUrl;
+let newsBeforeSubmission = 2 + Math.floor(Math.random()*2);
+let shownSubmissionIds = new Set();
 
 function showBackdropCard(target,image,row) {
   const figure = document.createElement("figure");
@@ -2108,10 +2112,11 @@ async function showNewsBackdrop(target,advance) {
       newsBackdropExpires = Date.now()+180000;
     }
   }
-  const current = backdropNews.findIndex(row=>row.url===target.dataset.newsUrl);
-  if (current>=0 && !advance) return true;
+  const current = backdropNews.findIndex(row=>row.url===lastNewsUrl);
+  const start = current<0 ? Math.floor(Math.random()*backdropNews.length) : current+1;
+  if (target.dataset.newsUrl && !advance) return true;
   for (let i=0;i<backdropNews.length;i++) {
-    const row = backdropNews[(current+1+i)%backdropNews.length];
+    const row = backdropNews[(start+i)%backdropNews.length];
     if (row.url===target.dataset.newsUrl) return true;
     const image = await loadNewsImage(row.image,row.caption);
     const displayImage = image ?? (row.fallbackImage ? await loadNewsImage(row.fallbackImage,row.caption) : null);
@@ -2119,8 +2124,35 @@ async function showNewsBackdrop(target,advance) {
     if (!image) displayImage.classList.add("news-thumbnail");
     showBackdropCard(target,displayImage,row);
     target.dataset.newsUrl = row.url;
+    lastNewsUrl = row.url;
+    newsBeforeSubmission--;
     delete target.dataset.imageId;
     return true;
+  }
+  return false;
+}
+
+async function showSubmittedBackdrop(target) {
+  if (!backendReady()) return false;
+  const {data:rows,error} = await supabaseClient.rpc("list_backdrop_images");
+  if (error || !rows?.length) return false;
+  if (rows.every(row=>shownSubmissionIds.has(row.id))) shownSubmissionIds.clear();
+  const candidates = rows.filter(row=>!shownSubmissionIds.has(row.id) && row.id!==target.dataset.imageId);
+  while (candidates.length) {
+    const [next] = candidates.splice(Math.floor(Math.random()*candidates.length),1);
+    try {
+      const {data,error} = await supabaseClient.rpc("get_backdrop_image",{p_id:next.id});
+      if (error || !data) continue;
+      const image = await loadNewsImage(backdropDataUrl(data),next.description);
+      if (!image) continue;
+      showBackdropCard(target,image,{caption:next.description});
+      delete target.dataset.newsUrl;
+      target.dataset.imageId = next.id;
+      shownSubmissionIds.add(next.id);
+      return true;
+    } catch {
+      continue;
+    }
   }
   return false;
 }
@@ -2130,27 +2162,15 @@ async function refreshBackdrop(advance) {
   backdropRefreshRunning = true;
   const target = $("backdrop");
   try {
-    if (await showNewsBackdrop(target,advance) || !backendReady()) return;
-    const {data:rows,error} = await supabaseClient.rpc("list_backdrop_images");
-    if (error) throw error;
-    const current = rows.findIndex(row=>row.id===target.dataset.imageId);
-    const next = rows[current<0 ? 0 : (current+(advance?1:0)) % rows.length];
-    if (!next) {
-      clearBackdropCard(target);
-      return;
+    if (!advance && (target.dataset.newsUrl || target.dataset.imageId)) return;
+    const submissionDue = newsBeforeSubmission<=0;
+    if (submissionDue) {
+      newsBeforeSubmission = 2 + Math.floor(Math.random()*3);
+      if (await showSubmittedBackdrop(target)) return;
     }
-    if (next.id===target.dataset.imageId) return;
-    const {data,error:fetchError} = await supabaseClient.rpc("get_backdrop_image",{p_id:next.id});
-    if (fetchError) throw fetchError;
-    const image = new Image();
-    image.src = backdropDataUrl(data);
-    image.alt = next.description;
-    await image.decode();
-    delete target.dataset.newsUrl;
-    showBackdropCard(target,image,{caption:next.description});
-    target.dataset.imageId = next.id;
-  } catch {
-    clearBackdropCard(target);
+    if (await showNewsBackdrop(target,advance)) return;
+    if (!submissionDue && await showSubmittedBackdrop(target)) return;
+    if (!target.dataset.imageId) clearBackdropCard(target);
   } finally {
     backdropRefreshRunning = false;
   }
