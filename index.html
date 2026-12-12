@@ -572,7 +572,12 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .notification-group .notification-row:hover{background:var(--surface-raised,var(--surface));border-color:var(--line)}
 .notification-row::after{content:"";flex:none;width:6px;height:6px;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);opacity:.6}
 .notification-empty{margin:0;padding:18px 0;color:var(--subtitle);text-align:center}
-@media(max-width:350px){.notification-trigger-label{display:none}}
+@media(max-width:760px){
+  .drawer-head{padding:12px 14px;gap:8px}
+  .drawer-head .notification-trigger{background:var(--news-bg);border-color:var(--line);color:var(--news-text)}
+  .drawer-head-actions > button{min-width:44px;min-height:44px}
+  .drawer-head-actions .drawer-close{padding-inline:0}
+}
 @media(max-width:600px){.stage-issue{top:8px;right:8px;font-size:12px}}
 .news-columns{display:grid;gap:14px}
 .news-column{min-width:0}
@@ -709,7 +714,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
         <span class="notification-bell" aria-hidden="true"></span><span class="notification-trigger-label">通知</span>
         <span class="menu-dot" id="drawerNotificationDot" aria-hidden="true" hidden></span>
       </button>
-      <button onclick="closeDrawer()" aria-label="關閉功能選單">✕</button>
+      <button type="button" class="drawer-close" onclick="closeDrawer()" aria-label="關閉功能選單">✕</button>
     </div>
   </div>
 
