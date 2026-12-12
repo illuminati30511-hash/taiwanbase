@@ -425,6 +425,11 @@ button:disabled {opacity:.55;cursor:not-allowed}
 .news-tag.urgent {background:#503237;color:#f1b4b4}
 .ticker.paused .ticker-content {animation-play-state:paused}
 .ticker-pause {flex-shrink:0;margin:0 6px;padding:2px 9px;min-height:26px;font-size:12px;background:transparent;color:#d0d6da}
+.ticker-mobile {display:none}
+.ticker-list {display:grid;gap:8px}
+.ticker-list .ticker-item {width:100%;min-height:44px;padding:9px 10px;align-items:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere;background:var(--news-bg);color:var(--news-text);border:1px solid var(--line);border-radius:5px;line-height:1.45}
+.ticker-list .news-tag {flex-shrink:0;max-width:38%;white-space:normal}
+.ticker-list .ticker-announcement:hover,.ticker-list .ticker-announcement:focus-visible {border-color:var(--section)}
 .chat-list {overscroll-behavior:contain}
 .chat-item {padding:13px 10px}.chat-meta {font-size:11px}.chat-message {line-height:1.75}
 .modal {border-radius:8px;padding:24px;overscroll-behavior:contain;max-height:85dvh}
@@ -434,7 +439,11 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .bottom-bar {padding-bottom:max(10px,env(safe-area-inset-bottom))}
 @media(max-width:760px){
  .topbar .brand .small {display:none}.brand {gap:6px}.brand-logo {width:12px}.top-status {gap:5px}
- .ticker-content {font-size:13px;gap:20px}.ticker-label {font-size:11px;padding:0 9px}.news-tag {font-size:10px;padding:2px 5px}
+ .ticker-track,.ticker-pause {display:none}
+ .ticker-label {font-size:11px;padding:0 9px}.news-tag {font-size:10px;padding:2px 5px}
+ .ticker-mobile {display:flex;align-items:center;flex:1;min-width:0;height:100%;gap:8px;padding:0 10px;background:transparent;border:0;border-radius:0;color:var(--news-text);font-size:12px;text-align:left;touch-action:manipulation}
+ .ticker-mobile-preview {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .ticker-mobile-more {flex-shrink:0}
  .bottom-bar {height:108px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:42px 42px;gap:5px;padding:6px 10px max(6px,env(safe-area-inset-bottom))}
  .bottom-center {grid-column:1/-1;grid-row:1;width:100%}.bottom-left {grid-row:2;grid-column:1}.bottom-right {grid-row:2;grid-column:2;justify-content:flex-end}
  .workspace {bottom:108px}.toast {bottom:120px;max-width:90vw;width:max-content}.modal {padding:16px}.drawer-nav {padding:10px 14px 20px}
@@ -488,7 +497,8 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
   .topbar .brand {flex-direction:column;align-items:flex-start;gap:2px;min-width:0;letter-spacing:.08em}
   .topbar .brand-logo {display:none}
   .topbar .brand-tagline {display:block;color:var(--subtitle);font-size:10px;font-weight:400;letter-spacing:0}
-  .ticker {height:31px}
+  .ticker {height:44px}
+  .workspace {top:96px}
   .stage-heading,.stage-center,.stage-footer {display:none}
   .stage .backdrop {inset:8px 10px}
   .stage .live-player {inset:96px 10px 8px}
@@ -619,6 +629,10 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
     </div>
   </div>
   <button class="ticker-pause" id="tickerPause" onclick="toggleTickerPause()" aria-pressed="false" aria-label="暫停基地快訊">Ⅱ</button>
+  <button type="button" class="ticker-mobile" onclick="openTickerList()" aria-label="查看全部基地快訊" aria-haspopup="dialog">
+    <span id="tickerMobilePreview" class="ticker-mobile-preview">歡迎來到台派基地</span>
+    <span class="ticker-mobile-more" aria-hidden="true">查看全部 ›</span>
+  </button>
 </div>
 
 <main class="workspace">
@@ -953,6 +967,12 @@ function backendReady() {
 /* 跑馬燈 */
 function renderTicker() {
   const target = $("tickerContent");
+  fillTicker(target);
+  const preview = target.querySelector(".ticker-announcement") || target.firstElementChild;
+  $("tickerMobilePreview").textContent = preview.lastElementChild.textContent;
+}
+
+function fillTicker(target) {
   target.replaceChildren();
   if (pendingAdminUpdates.length) {
     const item = document.createElement("button");
@@ -1020,6 +1040,10 @@ function renderTicker() {
   }
 }
 renderTicker();
+function openTickerList() {
+  openModal("基地快訊", '<div id="tickerList" class="ticker-list"></div>');
+  fillTicker($("tickerList"));
+}
 function toggleTickerPause(){
  const paused=document.querySelector(".ticker").classList.toggle("paused");
  const button=$("tickerPause"); button.textContent=paused?"▶":"Ⅱ";
@@ -1276,7 +1300,7 @@ function toggleDanmaku() {
 const actionIcons={up:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H3V10z M7 10l5-7c2 0 3 2 2 5l-1 2h6a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7"/></svg>',down:'<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 10v10H3V10z M7 10l5-7c2 0 3 2 2 5l-1 2h6a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7"/></g></svg>',report:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1c5-5 9 5 14 0v10c-5 5-9-5-14 0"/></svg>'};
 function openGuide(){
  closeDrawer();openModal("使用說明",`<div class="notice">第一次來基地？不用急著註冊，先看看大家在聊什麼。本站仍在測試開發中，未接通的功能會明確標示。</div>
- <h3>01｜怎麼使用首頁？</h3><p>上方基地快訊可以手動暫停或繼續。左下角選單可開啟各功能；右側即時留言與中央彈幕共用底部輸入列。關閉彈幕不會停止右側留言。右下齒輪可以調整介面色彩。</p><p>即時留言顯示最近 30 分鐘，消失不代表資料已刪除。重新整理不會重播歷史彈幕。</p>
+ <h3>01｜怎麼使用首頁？</h3><p>手機版可點上方基地快訊的「查看全部」；電腦版可手動暫停或繼續跑馬燈。左下角選單可開啟各功能；右側即時留言與中央彈幕共用底部輸入列。關閉彈幕不會停止右側留言。右下齒輪可以調整介面色彩。</p><p>即時留言顯示最近 30 分鐘，消失不代表資料已刪除。重新整理不會重播歷史彈幕。</p>
  <h3>02｜訪客與會員有什麼差別？</h3><div class="feature-card"><strong>訪客</strong><p>可以閱讀公開資訊、觀看留言與彈幕、調整個人介面。不能發送留言或申領邀請碼。</p><strong>已啟用會員</strong><p>可以發送最多 200 字的留言，；正式會員可申領邀請碼（人工審核）。可使用讚、倒讚及檢舉；其他投稿功能仍在開發。</p></div>
  <h3>03｜如何成為會員？</h3><p>點右上角身分按鈕，公測使用 Email、密碼與暱稱註冊；非公測模式需有效邀請碼，註冊時一併填寫申請，完成 Email 驗證後等待人工審核。既有會員登入不用邀請碼。待審核或停權帳號只能瀏覽，不能發送留言。請勿分享密碼或驗證信。</p>
  <h3>04｜社群基本規範</h3><p>歡迎討論公共議題，也可以不同意別人的觀點。基地尊重台灣民主制度、人民自主決定權、自由、人權與法治。請勿洗版、惡意引戰、針對個人進行羞辱或騷擾、冒用身分、使用假帳號或機器人協同操弄、散布他人個資或發布違法內容。正常的公共人物及政策評論不屬於針對個人的違規行為。引用資訊請盡量附來源。請使用暱稱，不使用自己或他人的真實全名。</p>
