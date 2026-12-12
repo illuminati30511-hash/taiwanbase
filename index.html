@@ -2322,11 +2322,11 @@ async function adminApplications(){
 async function adminInviteRequests(){await showRows('邀請碼申請',()=>query('invite_code_requests','*',q=>q.eq('status','pending')),(r,c)=>{if(!currentUser||r.user_id===currentUser.id){const note=document.createElement('p');note.className='notice';note.textContent='本人申請，須由其他管理員審核';c.append(note);for(const label of ['核准','駁回']){const b=document.createElement('button');b.textContent=label;b.disabled=true;c.append(b);}return;}for(const [l,d] of [['核准','approved'],['駁回','rejected']])action(c,l,async()=>{if(!currentUser||r.user_id===currentUser.id)throw Error('不得審核自己的邀請碼申請');await rpc('review_invite_code_request',{p_request_id:r.id,p_decision:d,p_review_note:askReason()});await adminInviteRequests();});});}
 async function adminCreateCode(){
  if(!currentUser||!(await rpc('is_admin')))return showToast('無管理權限');
- openModal('直接建立邀請碼','<p>管理員直接核發，無須申請審核。有效期限7天。</p><label for="inviteUses">使用人數（1–10）</label><input id="inviteUses" type="number" min="1" max="10" step="1" value="1"><div class="form-actions"><button id="createInviteNow">建立邀請碼</button><button id="backInviteAdmin">返回管理入口</button></div><div id="inviteCreated" aria-live="polite"></div>');
+ openModal('直接建立邀請碼','<p>管理員直接核發，無須申請審核。有效期限7天。</p><label for="inviteUses">使用人數（1–50）</label><input id="inviteUses" type="number" min="1" max="50" step="1" value="1"><div class="form-actions"><button id="createInviteNow">建立邀請碼</button><button id="backInviteAdmin">返回管理入口</button></div><div id="inviteCreated" aria-live="polite"></div>');
  $('backInviteAdmin').onclick=()=>adminHome();
  const button=$('createInviteNow');
  button.onclick=()=>runAction(button,async()=>{
- const n=Number($('inviteUses').value);if(!Number.isInteger(n)||n<1||n>10)throw Error('請輸入1至10的整數');
+ const n=Number($('inviteUses').value);if(!Number.isInteger(n)||n<1||n>50)throw Error('請輸入1至50的整數');
  if(!currentUser||!(await rpc('is_admin')))throw Error('無管理權限');
  const result=await rpc('admin_create_invite_code',{p_max_uses:n,p_assigned_to:currentUser.id});
  if(!result?.success||!result.code)throw Error('未取得核發結果，請先查看邀請碼管理');
