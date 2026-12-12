@@ -308,6 +308,7 @@ hr {border:0;border-top:1px solid var(--line);margin:15px 0}
   padding:13px 10px;color:#cbd3d6;font-size:13px
 }
 .nav-button:hover {background:#2b3439}
+#activityUpdatesButton[hidden]{display:none}
 
 /* 彈窗 */
 .modal-bg {
@@ -549,6 +550,11 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .drawer-section .nav-button:last-child{border-bottom:0}
 .drawer-section .nav-group{margin:0 0 3px}
 .drawer-section .nav-button{padding-block:9px;min-height:38px}
+.stage-issue{position:absolute;z-index:6;top:20px;right:24px;max-width:min(280px,44%);min-height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--surface)}
+.live-notice:not(.hidden) ~ .stage-issue,.live-player:not(.hidden) ~ .stage-issue{display:none}
+.menu-toggle{position:relative}
+.menu-dot{position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:1px solid var(--surface);pointer-events:none}
+@media(max-width:600px){.stage-issue{top:8px;right:8px;font-size:12px}}
 .news-columns{display:grid;gap:14px}
 .news-column{min-width:0}
 .news-column>h3{margin:0 0 8px;color:var(--section)}
@@ -603,6 +609,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
       <a id="liveOfficial" href="https://ivod.ly.gov.tw/" target="_blank" rel="noopener noreferrer">官方直播</a>
     </aside>
     <div class="live-player hidden" id="livePlayer"></div>
+    <button class="stage-issue" id="stageIssue" hidden onclick="openModule('issues')"></button>
 
 
     <div class="stage-heading">
@@ -650,7 +657,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 
 <footer class="bottom-bar">
   <div class="bottom-left">
-    <button class="icon-button" onclick="toggleDrawer()" title="功能選單">☰</button>
+    <button class="icon-button menu-toggle" id="menuToggle" onclick="toggleDrawer()" title="功能選單" aria-label="功能選單">☰<span class="menu-dot" id="menuDot" aria-hidden="true" hidden></span></button>
     <button onclick="openGuide()">使用說明</button>
   </div>
 
@@ -682,6 +689,7 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
   </div>
 
   <nav class="drawer-nav" aria-label="基地功能">
+    <button class="nav-button" id="activityUpdatesButton" onclick="openActivityUpdates()" hidden>我的通知</button>
     <section class="drawer-section" aria-labelledby="drawerGroup0">
       <h3 class="nav-group" id="drawerGroup0">基地資訊</h3>
       <button class="nav-button" onclick="openModule('about')">關於台派基地</button>
@@ -862,6 +870,7 @@ function initSupabase() {
           if (epoch === identityEpoch) resolveCommunityAuth();
         }
         handleAuthReturn(event,session,epoch);
+        refreshActivityUpdates();
         if (changed) await refreshReactions();
       }, 0);
     });
@@ -881,6 +890,8 @@ function adoptIdentity(user) {
   if (!changed) return false;
   recoveryUserId = null;
   identityEpoch++; profileGeneration++;
+  activityUpdates.clear();
+  renderActivityUpdateBadge();
   currentProfile = null; managementPermissions = new Set();
   reactionState.clear();
   $("danmakuInput").value=""; 
@@ -1439,7 +1450,7 @@ function openAuth() {
     openAuthModal("會員帳號",`
       <p>目前登入帳號：${escapeHTML(currentUser.email || "")}</p><p>會員編號：${escapeHTML(currentProfile?.member_no || "尚未載入")}　狀態：${({active:"已啟用",pending:"待審核",suspended:"停權"})[currentProfile?.status] || "尚未確認"}</p>
       <div class="notice">${betaMode()?"公測會員不具正式會員資格。":"正式會員註冊採邀請制，邀請碼由管理員人工核發。"}</div>
-      <div class="form-actions">${fullMember() ? '<button class="primary" onclick="openInviteClaim()">申領邀請碼</button>' : ""}<button onclick="signOut()">登出</button></div>
+      <div class="form-actions">${fullMember() ? '<button class="primary" onclick="openInviteClaim()">申領邀請碼</button>' : ""}<button onclick="runAction(this,openMembershipProgress)">會員申請進度</button><button onclick="signOut()">登出</button></div>
     `);
     return;
   }
@@ -1982,6 +1993,7 @@ async function openImageModule(kind="public",offset=0,promotion=false) {
   const title = kind==="manage" ? "審核背板圖片" : kind==="mine" ? (promotion ? "我的推廣投稿" : "我的圖片投稿") : (promotion ? "台派商家與創作" : "彈幕背板圖片");
   openModal(title,'<div id="backdropGallery"></div>');
   const target = $("backdropGallery");
+  if (kind==="mine") markActivityUpdatesRead("backdrop-" + promotion,rows.filter(row => row.status !== "pending"));
   if (kind==="public" && promotion) {
     communityText(target,"p","台派商家與創作者的推廣資訊。正式會員可免費投稿，核准後刊登 30 天。");
     target.append(makeButton("回報推廣內容",()=>openModule("contact")));
@@ -2395,6 +2407,131 @@ const communityDiscussionTags = {announcement:"公告", issue:"議題", activity
 const communityStatuses = {pending:"待審核", published:"已發布", rejected:"未通過", archived:"已下架"};
 const communityPriorities = ["一般", "重要", "緊急"];
 
+const activityUpdates = new Map();
+const activityReadCache = new Map();
+let activityUpdateRequest = 0;
+
+function activityReadState() {
+  const key = "taiwanbase:activity-read:" + (currentUser?.id || "guest");
+  if (!activityReadCache.has(key)) {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+    activityReadCache.set(key, new Set(Array.isArray(saved) ? saved : []));
+  }
+  return {key, seen:activityReadCache.get(key)};
+}
+
+function unreadActivityUpdates() {
+  const {seen} = activityReadState();
+  return Array.from(activityUpdates.values()).filter(group => group.tokens.some(token => !seen.has(token)));
+}
+
+function renderActivityUpdateBadge() {
+  const count = currentUser ? unreadActivityUpdates().length : 0;
+  $("menuDot").hidden = count === 0;
+  $("menuToggle").setAttribute("aria-label", count ? "功能選單，有未讀動態" : "功能選單");
+  $("activityUpdatesButton").hidden = !currentUser;
+  $("activityUpdatesButton").textContent = count ? "我的通知（" + count + " 類未讀）" : "我的通知";
+}
+
+async function getMembershipProgress() {
+  const {data,error} = await supabaseClient.from("membership_applications")
+    .select("id,status,reviewed_at").eq("user_id",currentUser.id)
+    .order("created_at",{ascending:false}).limit(1);
+  if (error) throw error;
+  return data[0];
+}
+
+async function openMembershipProgress() {
+  if (!currentUser) return openAuth();
+  const t = scope();
+  const application = await getMembershipProgress();
+  requireScope(t);
+  if (!application && currentProfile?.status === "pending") return membershipForm();
+  openAuthModal("會員申請進度",'<p id="membershipProgress"></p>');
+  const labels = {pending:"你的申請已送出，請等待管理員審核。",approved:"你的會員申請已核准。",rejected:"你的會員申請未通過，如有疑問可以聯絡站方。"};
+  $("membershipProgress").textContent = labels[application?.status] || "目前沒有會員申請紀錄。";
+  if (application && application.status !== "pending") markActivityUpdatesRead("membership",[application]);
+}
+
+function activityUpdateToken(key,row) {
+  return key + ":" + row.id + ":" + row.status + ":" + (row.reviewed_at || "");
+}
+
+function markActivityUpdatesRead(key,rows) {
+  const state = activityReadState();
+  for (const row of rows) {
+    const token = activityUpdateToken(key,row);
+    state.seen.delete(token);
+    state.seen.add(token);
+  }
+  while (state.seen.size > 300) state.seen.delete(state.seen.values().next().value);
+  try { localStorage.setItem(state.key,JSON.stringify([...state.seen])); } catch {}
+  renderActivityUpdateBadge();
+}
+
+async function refreshActivityUpdates() {
+  if (!backendReady() || document.hidden) return;
+  const request = ++activityUpdateRequest;
+  const epoch = identityEpoch;
+  const list = async (name, args) => {
+    const {data,error} = await supabaseClient.rpc(name,args);
+    if (error) throw error;
+    return data;
+  };
+  const reads = [];
+  function collect(key, label, action, promise) {
+    reads.push((async () => {
+      const rows = (await promise).filter(row => row.status !== "pending");
+      const tokens = rows.map(row => activityUpdateToken(key,row));
+      return {key,label,action,tokens};
+    })());
+  }
+  const publicHighlights = Promise.allSettled(["issue","proposal"].map(kind =>
+    list("list_community_content",{p_kind:kind})));
+  if (currentUser) {
+    collect("membership","會員申請進度",openMembershipProgress,
+      getMembershipProgress().then(application => application ? [application] : []));
+  }
+  if (fullMember()) {
+    for (const kind of ["issue","proposal","activity"]) {
+      collect("mine-" + kind, "我的" + communityEntryNames[kind] + "進度", () => openCommunity(kind,false,0,true),
+        list("list_community_content",{p_kind:kind,p_mine:true}));
+    }
+    for (const promotion of [false,true]) {
+      collect("backdrop-" + promotion,promotion ? "我的推廣投稿進度" : "我的背板圖片投稿進度",
+        () => openImageModule("mine",0,promotion),list("list_backdrop_entries",{p_scope:"mine",p_promotion:promotion}));
+    }
+  }
+  const [results,highlights] = await Promise.all([Promise.allSettled(reads),publicHighlights]);
+  if (epoch !== identityEpoch || request !== activityUpdateRequest) return;
+  for (const result of results) {
+    if (result.status === "fulfilled") activityUpdates.set(result.value.key,result.value);
+  }
+  if (highlights.every(result => result.status === "rejected")) {
+    renderActivityUpdateBadge();
+    return;
+  }
+  const [issue,proposal] = highlights.map(result => result.value?.find(row => row.status === "published"));
+  const shortcut = $("stageIssue");
+  shortcut.hidden = !issue?.title && !proposal?.title;
+  shortcut.textContent = issue?.title ? "公共議題｜" + issue.title : proposal?.title ? "公民提案｜" + proposal.title : "";
+  shortcut.title = shortcut.textContent;
+  shortcut.onclick = () => openModule(issue?.title ? "issues" : "proposals");
+  renderActivityUpdateBadge();
+}
+
+function openActivityUpdates() {
+  closeDrawer();
+  openModal("我的通知",'<div id="activityUpdatesList"></div>');
+  const root = $("activityUpdatesList");
+  const groups = unreadActivityUpdates();
+  if (!groups.length) communityText(root,"p","目前沒有未讀的審核結果。");
+  for (const group of groups) {
+    root.append(makeButton(group.label,group.action));
+  }
+}
+
 function communityText(root, tag, value) {
   const node = document.createElement(tag);
   node.textContent = value;
@@ -2427,7 +2564,9 @@ async function openCommunity(kind, manage = false, offset = 0, mine = false) {
   });
   openModal(communityTitles[kind] + (manage ? "管理" : mine ? "｜我的" + communityEntryNames[kind] : ""), '<div id="communityList"></div>');
   const root = $("communityList");
+  if (mine) markActivityUpdatesRead("mine-" + kind,rows.filter(row => row.status !== "pending"));
   if (kind === "issue" && !manage && !mine) communityText(root,"p","彙整值得討論的公共議題與來源。正式會員可投稿，審核發布後可閱讀及表態；若已有具體行動構想，請使用公民行動提案。");
+  if (kind === "activity" && !manage && !mine) communityText(root,"p","記錄你已參與的活動，例如公聽會、講座、志工服務或地方行動。可寫下日期、地點、做了什麼和心得。送審後可在「我的活動紀錄」查看進度，核准後才會公開。若想提出尚未執行的構想，請使用「公民行動提案」。");
   if (manage) root.append(makeButton("返回管理入口", adminHome));
   if (mine) root.append(makeButton("返回" + communityTitles[kind], () => openCommunity(kind)));
   if (manage && kind === "announcement") root.append(makeButton("發布公告", () => communityForm(kind)));
@@ -2469,6 +2608,7 @@ async function openCommunity(kind, manage = false, offset = 0, mine = false) {
           if (!confirm("確認" + label + "？")) return;
           await rpc("review_community_content", {p_id:row.id, p_status:status});
           refreshCommunityTicker();
+          refreshActivityUpdates();
           await openCommunity(kind, true, offset);
         }));
       }
@@ -2811,6 +2951,8 @@ refreshTickerNews();
 setInterval(refreshTickerNews, 15 * 60 * 1000);
 document.addEventListener("visibilitychange", refreshTickerNews);
 refreshCommunityTicker();
+setInterval(refreshActivityUpdates,60000);
+document.addEventListener("visibilitychange",refreshActivityUpdates);
 setInterval(() => {
   if (tickerPublished.some(row => row.ends_at && Date.parse(row.ends_at) <= Date.now())) {
     tickerPublished = tickerPublished.filter(row => !row.ends_at || Date.parse(row.ends_at) > Date.now());
