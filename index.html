@@ -310,7 +310,6 @@ hr {border:0;border-top:1px solid var(--line);margin:15px 0}
   padding:13px 10px;color:#cbd3d6;font-size:13px
 }
 .nav-button:hover {background:#2b3439}
-#activityUpdatesButton[hidden]{display:none}
 
 /* 彈窗 */
 .modal-bg {
@@ -556,6 +555,21 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .live-notice:not(.hidden) ~ .stage-issue,.live-player:not(.hidden) ~ .stage-issue{display:none}
 .menu-toggle{position:relative}
 .menu-dot{position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:1px solid var(--surface);pointer-events:none}
+.drawer-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.drawer-head .notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 9px;border:1px solid transparent;background:transparent;color:var(--subtitle);font-size:12px;white-space:nowrap}
+.drawer-head .notification-trigger:hover{background:var(--surface-raised,var(--surface));border-color:var(--line);color:inherit}
+.drawer-head .notification-trigger[hidden]{display:none}
+.notification-trigger .menu-dot{top:5px;right:4px;width:8px;height:8px}
+.notification-bell{position:relative;display:inline-block;width:12px;height:12px;border:1.5px solid currentColor;border-radius:7px 7px 2px 2px}
+.notification-bell::after{content:"";position:absolute;left:3px;right:3px;bottom:-4px;border-bottom:2px solid currentColor;border-radius:0 0 4px 4px}
+#activityUpdatesList{display:grid;gap:15px}
+.notification-group{display:grid;gap:5px}
+.notification-group h3{margin:0 0 4px;font-size:13px;color:var(--subtitle)}
+.notification-group .notification-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-bottom-color:var(--line);background:transparent;color:inherit;text-align:left}
+.notification-group .notification-row:hover{background:var(--surface-raised,var(--surface));border-color:var(--line)}
+.notification-row::after{content:"";flex:none;width:6px;height:6px;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);opacity:.6}
+.notification-empty{margin:0;padding:18px 0;color:var(--subtitle);text-align:center}
+@media(max-width:350px){.notification-trigger-label{display:none}}
 @media(max-width:600px){.stage-issue{top:8px;right:8px;font-size:12px}}
 .news-columns{display:grid;gap:14px}
 .news-column{min-width:0}
@@ -687,11 +701,16 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
       <div class="section-title">台派基地</div>
       <div class="kicker">Navigation / Modules</div>
     </div>
-    <button onclick="closeDrawer()">✕</button>
+    <div class="drawer-head-actions">
+      <button type="button" class="notification-trigger" id="activityUpdatesButton" onclick="openActivityUpdates()" aria-label="我的通知" title="我的通知" hidden>
+        <span class="notification-bell" aria-hidden="true"></span><span class="notification-trigger-label">通知</span>
+        <span class="menu-dot" id="drawerNotificationDot" aria-hidden="true" hidden></span>
+      </button>
+      <button onclick="closeDrawer()" aria-label="關閉功能選單">✕</button>
+    </div>
   </div>
 
   <nav class="drawer-nav" aria-label="基地功能">
-    <button class="nav-button" id="activityUpdatesButton" onclick="openActivityUpdates()" hidden>我的通知</button>
     <section class="drawer-section" aria-labelledby="drawerGroup0">
       <h3 class="nav-group" id="drawerGroup0">基地資訊</h3>
       <button class="nav-button" onclick="openModule('about')">關於台派基地</button>
@@ -2551,11 +2570,14 @@ function unreadActivityUpdates() {
 function renderActivityUpdateBadge() {
   const count = currentUser ? unreadActivityUpdates().length : 0;
   const hasAdminWork = !!currentUser && pendingAdminUpdates.length > 0;
-  $("menuDot").hidden = !count && !hasAdminWork;
-  $("menuToggle").setAttribute("aria-label", count || hasAdminWork ? "功能選單，有通知" : "功能選單");
-  $("activityUpdatesButton").hidden = !currentUser;
+  const hasNotifications = count > 0 || hasAdminWork;
+  $("menuDot").hidden = !hasNotifications;
+  $("drawerNotificationDot").hidden = !hasNotifications;
+  $("menuToggle").setAttribute("aria-label", hasNotifications ? "功能選單，有通知" : "功能選單");
+  const trigger = $("activityUpdatesButton");
+  trigger.hidden = !currentUser;
   const notices = [count ? count + " 類未讀" : "", hasAdminWork ? "站務待處理" : ""].filter(Boolean);
-  $("activityUpdatesButton").textContent = notices.length ? "我的通知（" + notices.join("、") + "）" : "我的通知";
+  trigger.setAttribute("aria-label", notices.length ? "我的通知（" + notices.join("、") + "）" : "我的通知");
 }
 
 async function getMembershipProgress() {
@@ -2697,13 +2719,20 @@ function openActivityUpdates() {
   openModal("我的通知",'<div id="activityUpdatesList"></div>');
   const root = $("activityUpdatesList");
   const groups = unreadActivityUpdates();
-  if (pendingAdminUpdates.length) {
-    communityText(root,"h3","站務待處理");
-    for (const group of pendingAdminUpdates) root.append(makeButton(group.label,group.action));
+  for (const [label,items] of [["站務待處理",pendingAdminUpdates],["審核結果",groups]]) {
+    if (!items.length) continue;
+    const section = document.createElement("section");
+    section.className = "notification-group";
+    communityText(section,"h3",label);
+    for (const group of items) {
+      const button = makeButton(group.label,group.action);
+      button.className = "notification-row";
+      section.append(button);
+    }
+    root.append(section);
   }
-  if (!groups.length && !pendingAdminUpdates.length) communityText(root,"p","目前沒有未讀或待處理的項目。");
-  for (const group of groups) {
-    root.append(makeButton(group.label,group.action));
+  if (!groups.length && !pendingAdminUpdates.length) {
+    communityText(root,"p","目前沒有未讀或待處理的項目。").className = "notification-empty";
   }
 }
 
