@@ -201,6 +201,8 @@ hr {border:0;border-top:1px solid var(--line);margin:15px 0}
 }
 .chat-name {color:#c4cdd0}
 .chat-message {font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.chat-discussion {display:block;width:100%;padding:5px 7px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.discussion-preview-text {white-space:pre-wrap}
 .chat-compose {
   padding:12px;border-top:1px solid var(--line);
   display:flex;gap:7px;align-items:center
@@ -894,6 +896,7 @@ function adoptIdentity(user) {
   currentProfile = null; managementPermissions = new Set();
   reactionState.clear();
   $("danmakuInput").value=""; 
+  clearDiscussionDraft();
   closeModal();
   document.querySelectorAll('.chat-item .selected').forEach(b=>b.classList.remove('selected'));
   document.querySelectorAll('.chat-item [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));
@@ -976,13 +979,45 @@ function addBullet(text,id) {
   setTimeout(() => bullet.remove(),23000);
 }
 
+const discussionMarker = / \[tb:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]$/;
+let discussionDraft = null;
+
+function readDiscussionMessage(content) {
+  const match = discussionMarker.exec(content);
+  return match ? {message:content.slice(0,match.index),discussionId:match[1]} : {message:content,discussionId:null};
+}
+
+function clearDiscussionDraft() {
+  discussionDraft = null;
+  $("danmakuInput").maxLength = 200;
+}
+
+function startDiscussionDraft(kind, row) {
+  const input = $("danmakuInput");
+  const previous = discussionDraft;
+  const current = input.value;
+  const remainder = previous && current.startsWith(previous.prefix) ? current.slice(previous.prefix.length) : current;
+  const tag = "【" + communityDiscussionTags[kind] + "】" + row.title;
+  const marker = " [tb:" + row.id + "]";
+  const value = tag + (remainder.trim() ? " " + remainder.trim() : "");
+  if (value.length + marker.length > 200) return showToast("請先縮短現有留言，再加入議題連結。");
+  discussionDraft = {prefix:tag,marker};
+  input.maxLength = 200 - marker.length;
+  input.value = value;
+  closeModal();
+  setChatCollapsed(false);
+  input.focus();
+}
+
 async function sendDanmaku(button) {
   const input = $("danmakuInput");
   if(button.disabled) return;
   const text = input.value.trim();
   if (!text) return;
+  const draft = discussionDraft;
+  const content = draft && (text === draft.prefix || text.startsWith(draft.prefix + " ")) ? text + draft.marker : text;
 
-  if (text.length > 200) {
+  if (content.length > 200) {
     showToast("留言最多 200 個字");
     return;
   }
@@ -1021,7 +1056,7 @@ async function sendDanmaku(button) {
         user_id:uid,
         member_no:profile.member_no,
         display_name:profile.display_name || profile.member_no,
-        content:text
+        content
       })
       ;
 
@@ -1029,10 +1064,13 @@ async function sendDanmaku(button) {
 
     if(epoch !== identityEpoch) return;
     // INSERT 的 Realtime 事件也會送回本機；用 id 去重，避免顯示兩次。
-    await loadRecentDanmaku({memberNo:profile.member_no,content:text,after:sentAfter});
+    await loadRecentDanmaku({memberNo:profile.member_no,content,after:sentAfter});
     if(epoch !== identityEpoch) return;
     triggerBurst(button);
-    if(input.value.trim()===text) input.value = "";
+    if(input.value.trim()===text && discussionDraft===draft) {
+      input.value = "";
+      clearDiscussionDraft();
+    }
     showToast("彈幕已送出，其他會員可即時看見");
   } catch(error) {
     console.error("彈幕發送失敗：", error);
@@ -1086,14 +1124,15 @@ function showDanmakuRecord(record, play = true) {
   if (!record?.id || record.is_hidden || removedIds.has(record.id)) return;
   const createdAt = Date.parse(record.created_at);
   if (!Number.isFinite(createdAt) || createdAt <= Date.now() - LIVE_WINDOW_MS) return;
+  const {message,discussionId} = readDiscussionMessage(record.content || "");
   if (play && !playedDanmakuIds.has(record.id)) {
     playedDanmakuIds.add(record.id);
-    addBullet(record.content || "",record.id);
+    addBullet(message,record.id);
   }
   if (danmakuSeenIds.has(record.id)) return;
   danmakuSeenIds.add(record.id);
   liveSeenTimes.set(record.id, createdAt);
-  addChatItem({id:record.id,memberNo:record.member_no,name:[record.member_no,record.display_name].filter(Boolean).join("｜"),message:record.content || "",createdAt,time:new Date(createdAt).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})});
+  addChatItem({id:record.id,memberNo:record.member_no,name:[record.member_no,record.display_name].filter(Boolean).join("｜"),message,discussionId,createdAt,time:new Date(createdAt).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})});
 }
 async function loadRecentDanmaku(ownSend = null) {
   if (!backendReady()) return;
@@ -1204,8 +1243,15 @@ function addChatItem(item) {
 
   const message = document.createElement("div");
   message.className = "chat-message";
-  message.textContent = item.message;
-  message.addEventListener('click',()=>{if(item.id && !matchMedia('(max-width:760px)').matches && canQuickManage())runAction(null,()=>quickManage(item));});
+  if (item.discussionId) {
+    const link = makeButton(item.message,() => openDiscussionPreview(item.discussionId));
+    link.className = "chat-discussion";
+    link.setAttribute("aria-label","查看原文：" + item.message);
+    message.append(link);
+  } else {
+    message.textContent = item.message;
+    message.addEventListener('click',()=>{if(item.id && !matchMedia('(max-width:760px)').matches && canQuickManage())runAction(null,()=>quickManage(item));});
+  }
 
   meta.append(name,time);
   div.append(meta,message);
@@ -1234,6 +1280,9 @@ function addChatItem(item) {
 
 $("danmakuInput").addEventListener("keydown",e => {
   if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) sendDanmaku(document.querySelector(".bottom-center button"));
+});
+$("danmakuInput").addEventListener("input",e => {
+  if (discussionDraft && !e.target.value.startsWith(discussionDraft.prefix)) clearDiscussionDraft();
 });
 
 /* 抽屜 */
@@ -2422,7 +2471,7 @@ function grantForm(){if(!grantFounder())throw Error('僅最高管理員可操作
 
 const communityTitles = {announcement:"基地公告", proposal:"公民行動提案", issue:"公共議題", activity:"活動與參與紀錄"};
 const communityEntryNames = {proposal:"提案", issue:"議題", activity:"活動紀錄"};
-const communityDiscussionTags = {announcement:"公告", issue:"議題", activity:"活動紀錄"};
+const communityDiscussionTags = {announcement:"公告", issue:"議題", activity:"活動紀錄", proposal:"提案"};
 const communityStatuses = {pending:"待審核", published:"已發布", rejected:"未通過", archived:"已下架"};
 const communityPriorities = ["一般", "重要", "緊急"];
 
@@ -2561,6 +2610,30 @@ function communityTime(value) {
   return new Date(value).toLocaleString("zh-TW", {timeZone:"Asia/Taipei"});
 }
 
+async function openDiscussionPreview(id) {
+  const [row] = await rpc("get_public_community_discussion",{p_id:id});
+  if (!row) {
+    openModal("原文目前無法查看","<p>這則內容可能已下架、到期或尚未公開。</p>");
+    return;
+  }
+  openModal(communityTitles[row.kind],'<article id="discussionPreview"></article>');
+  const root = $("discussionPreview");
+  communityText(root,"h3",row.title);
+  communityText(root,"p",row.body).className = "discussion-preview-text";
+  if (row.kind === "proposal") {
+    managementLine(root,"規模",row.scale);
+    managementLine(root,"風險評估",row.risk);
+    managementLine(root,"執行方式",row.method);
+  }
+  if (/^https:\/\/[^\s]+$/i.test(row.source_url || "")) {
+    const link = communityText(root,"a","查看來源");
+    link.href = row.source_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  root.append(makeButton("查看" + communityTitles[row.kind] + "列表",() => openCommunity(row.kind)));
+}
+
 async function refreshCommunityTicker() {
   if (!backendReady()) return;
   try {
@@ -2653,14 +2726,8 @@ async function openCommunity(kind, manage = false, offset = 0, mine = false) {
         if (selected) button.classList.add("primary");
         controls.append(button);
       }
-      if (kind !== "proposal" && fullMember()) {
-        controls.append(makeButton("到即時留言討論", () => {
-          closeModal();
-          setChatCollapsed(false);
-          const input = $("danmakuInput");
-          if (input && !input.value) input.value = ("【" + communityDiscussionTags[kind] + "】" + row.title + " ").slice(0,input.maxLength > 0 ? input.maxLength : undefined);
-          input?.focus();
-        }));
+      if (fullMember()) {
+        controls.append(makeButton("到即時留言討論",() => startDiscussionDraft(kind,row)));
       }
     }
   }
