@@ -766,7 +766,10 @@ let danmakuEnabled = true;
 let localMessages = [];
 
 let tickerPublished = [];
+let pendingAdminUpdates = [];
 let tickerNews = [];
+let tickerAgenda = [];
+const agendaTime = new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const tickerAnnouncements = [
   "歡迎來到台派基地｜建立台灣主體性的公共交流空間",
   "基地功能持續建置中｜歡迎會員參與公共議題與公民提案",
@@ -893,6 +896,10 @@ function adoptIdentity(user) {
   recoveryUserId = null;
   identityEpoch++; profileGeneration++;
   activityUpdates.clear();
+  if (pendingAdminUpdates.length) {
+    pendingAdminUpdates = [];
+    renderTicker();
+  }
   renderActivityUpdateBadge();
   currentProfile = null; managementPermissions = new Set();
   reactionState.clear();
@@ -920,6 +927,19 @@ function backendReady() {
 function renderTicker() {
   const target = $("tickerContent");
   target.replaceChildren();
+  if (pendingAdminUpdates.length) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "ticker-item ticker-announcement";
+    const tag = document.createElement("span");
+    tag.className = "news-tag urgent";
+    tag.textContent = "站務提醒";
+    const title = document.createElement("span");
+    title.textContent = pendingAdminUpdates.map(group => group.label).join("、") + "待處理";
+    item.append(tag,title);
+    item.onclick = openActivityUpdates;
+    target.append(item);
+  }
   tickerPublished.filter(row => !row.ends_at || Date.parse(row.ends_at) > Date.now()).forEach(row => {
     const item = document.createElement("button");
     item.type = "button";
@@ -940,6 +960,21 @@ function renderTicker() {
     const text=document.createElement("span"); text.textContent=message;
     item.append(tag,text); target.append(item);
   });
+  const upcoming = tickerAgenda.filter(event => event.endsAt > Date.now()).slice(0,6);
+  for (const event of upcoming) {
+    const link = document.createElement("a");
+    link.className = "ticker-item ticker-announcement";
+    link.href = "https://ivod.ly.gov.tw/Live";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    const tag = document.createElement("span");
+    tag.className = "news-tag";
+    tag.textContent = "國會議程";
+    const title = document.createElement("span");
+    title.textContent = agendaTime.format(event.startsAt) + "｜" + event.title + "（官方實況）";
+    link.append(tag,title);
+    target.append(link);
+  }
   const cutoff = Date.now() - 36 * 60 * 60 * 1000;
   for (const item of tickerNews) {
     if (Date.parse(item.publishedAt) < cutoff) continue;
@@ -1692,6 +1727,23 @@ async function refreshTickerNews() {
   renderTicker();
 }
 
+async function refreshTickerAgenda() {
+  if (document.hidden) return;
+  try {
+    const response = await fetch("/api/legislature-agenda",{signal:AbortSignal.timeout(9000)});
+    if (!response.ok) return;
+    const {events} = await response.json();
+    if (!Array.isArray(events)) return;
+    const next = events.filter(event => event && typeof event.title === "string" &&
+      Number.isFinite(event.startsAt) && Number.isFinite(event.endsAt) && event.endsAt > Date.now());
+    if (JSON.stringify(next) === JSON.stringify(tickerAgenda)) return;
+    tickerAgenda = next;
+    renderTicker();
+  } catch {
+    // Keep the last agenda through temporary failures; expired sessions are filtered on render.
+  }
+}
+
 async function openNews() {
   openModal("每日新聞中心", '<div id="newsList" class="news-columns" aria-live="polite"><p>正在取得新聞標題…</p></div>');
   const root = $("newsList");
@@ -2395,6 +2447,7 @@ function openMembershipReview(application, decision) {
    const t=scope();
    await rpc('review_membership_application',{p_application_id:application.id,p_decision:decision,p_review_note:reason});
    requireScope(t);
+   refreshActivityUpdates();
    await adminApplications();
    showToast('已'+label+'會員申請');
  }),makeButton('返回會員審核',adminApplications));
@@ -2497,10 +2550,12 @@ function unreadActivityUpdates() {
 
 function renderActivityUpdateBadge() {
   const count = currentUser ? unreadActivityUpdates().length : 0;
-  $("menuDot").hidden = count === 0;
-  $("menuToggle").setAttribute("aria-label", count ? "功能選單，有未讀動態" : "功能選單");
+  const hasAdminWork = !!currentUser && pendingAdminUpdates.length > 0;
+  $("menuDot").hidden = !count && !hasAdminWork;
+  $("menuToggle").setAttribute("aria-label", count || hasAdminWork ? "功能選單，有通知" : "功能選單");
   $("activityUpdatesButton").hidden = !currentUser;
-  $("activityUpdatesButton").textContent = count ? "我的通知（" + count + " 類未讀）" : "我的通知";
+  const notices = [count ? count + " 類未讀" : "", hasAdminWork ? "站務待處理" : ""].filter(Boolean);
+  $("activityUpdatesButton").textContent = notices.length ? "我的通知（" + notices.join("、") + "）" : "我的通知";
 }
 
 async function getMembershipProgress() {
@@ -2539,12 +2594,54 @@ function markActivityUpdatesRead(key,rows) {
   renderActivityUpdateBadge();
 }
 
+async function getPendingAdminUpdates(list) {
+  if (!currentUser || currentProfile?.status !== "active") return [];
+  const userId = currentUser.id;
+  const checks = [];
+  function add(label,action,promise,includesPending) {
+    checks.push(Promise.resolve(promise).then(data => includesPending(data) ? {label,action} : null));
+  }
+  async function hasPendingApplication(table) {
+    const {data,error} = await supabaseClient.from(table).select("id")
+      .eq("status","pending").neq("user_id",userId).limit(1);
+    if (error) throw error;
+    return data;
+  }
+  const any = rows => rows.length > 0;
+  const pending = rows => rows.some(row => row.status === "pending");
+  if (managementPermissions.has("membership.review")) {
+    add("會員申請",adminApplications,hasPendingApplication("membership_applications"),any);
+  }
+  if (managementPermissions.has("invite.review")) {
+    add("邀請碼申領",adminInviteRequests,hasPendingApplication("invite_code_requests"),any);
+  }
+  if (managementPermissions.has("report.view") && managementPermissions.has("report.review")) {
+    add("檢舉案件",adminHome,list("admin_get_moderation_cases"),
+      rows => rows.some(row => ["pending","reviewing"].includes(row.status)));
+  }
+  if (currentProfile.role === "L5" && currentProfile.member_no === "000001") {
+    for (const kind of ["issue","proposal","activity"]) {
+      add(communityTitles[kind],() => openCommunity(kind,true),
+        list("list_community_content",{p_kind:kind,p_manage:true}),pending);
+    }
+    add("圖片與推廣投稿",() => openImageModule("manage"),list("list_backdrop_entries",{p_scope:"manage",p_promotion:null}),pending);
+    for (const appeals of [false,true]) {
+      add(appeals ? "處分申訴" : "聯絡訊息",() => openMemberSupport(appeals,true),
+        list("list_member_support",{p_appeals:appeals,p_manage:true}),rows => rows.some(row => !row.closed_at));
+    }
+    add("志工申請",() => adminVolunteer(false),list("admin_get_volunteer_applications",{p_status:"pending",p_limit:50,p_offset:0}),
+      result => result.success && result.applications.some(row => !row.is_own_application));
+  }
+  const results = await Promise.allSettled(checks);
+  return results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+}
+
 async function refreshActivityUpdates() {
   if (!backendReady() || document.hidden) return;
   const request = ++activityUpdateRequest;
   const epoch = identityEpoch;
   const list = async (name, args) => {
-    const {data,error} = await supabaseClient.rpc(name,args);
+    const {data,error} = await supabaseClient.rpc(name,args || {});
     if (error) throw error;
     return data;
   };
@@ -2572,8 +2669,13 @@ async function refreshActivityUpdates() {
         () => openImageModule("mine",0,promotion),list("list_backdrop_entries",{p_scope:"mine",p_promotion:promotion}));
     }
   }
-  const [results,highlights] = await Promise.all([Promise.allSettled(reads),publicHighlights]);
+  const [results,highlights,adminUpdates] = await Promise.all([
+    Promise.allSettled(reads),publicHighlights,getPendingAdminUpdates(list)
+  ]);
   if (epoch !== identityEpoch || request !== activityUpdateRequest) return;
+  const adminTickerChanged = pendingAdminUpdates.map(group => group.label).join() !== adminUpdates.map(group => group.label).join();
+  pendingAdminUpdates = adminUpdates;
+  if (adminTickerChanged) renderTicker();
   for (const result of results) {
     if (result.status === "fulfilled") activityUpdates.set(result.value.key,result.value);
   }
@@ -2595,7 +2697,11 @@ function openActivityUpdates() {
   openModal("我的通知",'<div id="activityUpdatesList"></div>');
   const root = $("activityUpdatesList");
   const groups = unreadActivityUpdates();
-  if (!groups.length) communityText(root,"p","目前沒有未讀的審核結果。");
+  if (pendingAdminUpdates.length) {
+    communityText(root,"h3","站務待處理");
+    for (const group of pendingAdminUpdates) root.append(makeButton(group.label,group.action));
+  }
+  if (!groups.length && !pendingAdminUpdates.length) communityText(root,"p","目前沒有未讀或待處理的項目。");
   for (const group of groups) {
     root.append(makeButton(group.label,group.action));
   }
@@ -3037,12 +3143,19 @@ refreshBackdrop(false).finally(scheduleBackdrop);
 refreshTickerNews();
 setInterval(refreshTickerNews, 15 * 60 * 1000);
 document.addEventListener("visibilitychange", refreshTickerNews);
+refreshTickerAgenda();
+setInterval(refreshTickerAgenda, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", refreshTickerAgenda);
 refreshCommunityTicker();
 setInterval(refreshActivityUpdates,60000);
 document.addEventListener("visibilitychange",refreshActivityUpdates);
 setInterval(() => {
   if (tickerPublished.some(row => row.ends_at && Date.parse(row.ends_at) <= Date.now())) {
     tickerPublished = tickerPublished.filter(row => !row.ends_at || Date.parse(row.ends_at) > Date.now());
+    renderTicker();
+  }
+  if (tickerAgenda.some(event => event.endsAt <= Date.now())) {
+    tickerAgenda = tickerAgenda.filter(event => event.endsAt > Date.now());
     renderTicker();
   }
   refreshCommunityTicker();
