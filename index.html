@@ -582,6 +582,9 @@ input[type=color] {max-width:100%;height:38px;cursor:pointer}
 .notification-group .notification-row:hover{background:var(--surface-raised,var(--surface));border-color:var(--line)}
 .notification-row::after{content:"";flex:none;width:6px;height:6px;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);opacity:.6}
 .notification-empty{margin:0;padding:18px 0;color:var(--subtitle);text-align:center}
+.auth-email-next{border-inline-start:3px solid var(--section-line);background:var(--news-bg);color:var(--news-text);padding:12px 14px;border-radius:4px}
+.auth-email-next p{margin:4px 0 0}
+#authResendStatus{margin:6px 0;color:var(--section)}
 @media(max-width:760px){
   .drawer-head{padding:12px 14px;gap:8px}
   .drawer-head .notification-trigger{background:var(--news-bg);border-color:var(--line);color:var(--news-text)}
@@ -1454,23 +1457,44 @@ function finishAuthAttempt() {
 async function resendSignupConfirmation() {
   if (!backendReady() || authBusy) return;
   const input = $("authEmail");
+  const status = $("authResendStatus");
+  const report = message => {
+    if (status) status.textContent = message;
+    else showToast(message);
+  };
   const email = input.value.trim();
-  if (!email || !input.checkValidity()) return showToast("請輸入有效的 Email。");
+  if (!email || !input.checkValidity()) return report("請輸入有效的 Email。");
   const captchaToken = beginAuthAttempt();
   if (!captchaToken) return;
+  if (status) status.textContent = "正在處理重寄請求…";
   try {
     const {error} = await supabaseClient.auth.resend({
       type:"signup", email, options:{captchaToken,emailRedirectTo:new URL("/?auth=signup",location.origin).href}
     });
     if (!input.isConnected) return;
-    if (error?.status === 429) return showToast("寄送請求過於頻繁，請稍後重試。");
-    if (error && error.status !== 404) return showToast("目前無法重寄，請重新驗證後再試。");
-    showToast("若此帳號尚未驗證，請留意收件匣與垃圾郵件。");
+    if (error?.status === 429) return report("寄送請求過於頻繁，請稍後重試。");
+    if (error && error.status !== 404) return report("目前無法重寄，請重新驗證後再試。");
+    report("若此帳號尚未驗證，請留意收件匣與垃圾郵件。");
   } catch {
-    if (input.isConnected) showToast("目前無法重寄，請稍後再試。");
+    if (input.isConnected) report("目前無法重寄，請稍後再試。");
   } finally {
     finishAuthAttempt();
   }
+}
+
+function openSignupEmailReminder(email, beta) {
+  openAuthModal("還差一步：請到信箱驗證", `
+    <div class="auth-email-next">
+      <strong>請打開信箱，點選驗證信中的連結。</strong>
+      <p>${beta ? "驗證後即可用這個 Email 登入。" : "Email 驗證完成後，會員申請才會進入人工審核。"}</p>
+    </div>
+    <div class="form-group"><label for="authEmail">註冊時填寫的 Email</label><input id="authEmail" type="email" autocomplete="email"></div>
+    <p>沒看到信？請檢查垃圾郵件或促銷分類。仍找不到的話，可以在下方重寄。</p>
+    <div id="authCaptcha"></div><p id="authCaptchaStatus" class="muted small" role="status"></p>
+    <button type="button" id="authResendButton" disabled onclick="resendSignupConfirmation()">重寄驗證信</button>
+    <p id="authResendStatus" role="status"></p>`);
+  $("authEmail").value = email;
+  $("modalBg").querySelector(".modal").scrollTop = 0;
 }
 
 function readAuthReturn(href) {
@@ -1593,6 +1617,7 @@ function openAuth() {
   closeDrawer();
   openAuthModal("會員登入／註冊",`
     <div class="notice">${betaMode()?"公測採 Email＋密碼註冊，不需邀請碼。":"首次註冊需有邀請碼。請使用 Email 與密碼建立帳號。"}</div>
+    <p><strong>首次註冊後，請到信箱點選驗證連結。</strong>${betaMode() ? "" : " 驗證完成後才會進入人工審核。"}</p>
     <p>需要正式會員邀請碼？<a href="https://www.threads.com/@taiwanbase?igshid=NTc4MTIwNjQ2YQ==" target="_blank" rel="noopener noreferrer">私訊台派基地 Threads @taiwanbase</a>。</p>
     <div class="form-group"><label for="authEmail">Email</label><input id="authEmail" type="email" placeholder="輸入電子郵件"></div>
     <div class="form-group"><label>密碼</label><input id="authPassword" type="password" placeholder="至少 8 個字元"></div>
@@ -1619,13 +1644,18 @@ function openAuth() {
 async function signIn() {
   if (!backendReady()) return showToast("請先設定 Supabase Publishable Key");
 
-  const email = $("authEmail")?.value.trim();
+  const emailInput = $("authEmail");
+  const email = emailInput?.value.trim();
   const password = $("authPassword")?.value;
   if (!email || !password) return showToast("請輸入 Email 和密碼");
 
   const captchaToken = beginAuthAttempt(); if(!captchaToken) return;
   try {
   const {data,error} = await supabaseClient.auth.signInWithPassword({email,password,options:{captchaToken}});
+  if (error?.code === "email_not_confirmed") {
+    if (emailInput.isConnected) openSignupEmailReminder(email, betaMode());
+    return;
+  }
   if (error) return showToast(error.message);
   if(currentUser?.id!==data.user?.id)return;
   const t=scope();await loadCurrentProfileForDanmaku();if(!validScope(t))return;
@@ -1642,7 +1672,8 @@ async function signUp() {
     return showToast("請先設定 Supabase Publishable Key");
   }
 
-  const email = $("authEmail")?.value.trim();
+  const emailInput = $("authEmail");
+  const email = emailInput?.value.trim();
   const password = $("authPassword")?.value;
   const invite = $("authInvite")?.value.trim().toUpperCase();
   const displayName = $("authDisplayName")?.value.trim() || "新會員";
@@ -1704,7 +1735,7 @@ async function signUp() {
       return openAuthModal("會員申請已送出", "<p>請等候管理員審核。</p>");
     }
 
-    openAuthModal("請驗證 Email", "<p>帳號已建立。請到信箱點選確認連結，完成後管理員即可審核。</p>");
+    if (emailInput.isConnected) openSignupEmailReminder(email, beta);
   } catch (err) {
     console.error("註冊發生錯誤：", err);
     showToast("註冊發生錯誤：" + err.message);
