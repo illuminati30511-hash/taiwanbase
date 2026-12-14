@@ -2550,9 +2550,44 @@ async function adminCreateCode(){
  });
 }
 async function adminCodes(){await showRows('邀請碼管理',()=>query('invite_codes'),(r,c)=>{if(!r.revoked_at&&managementPermissions.has('invite.revoke'))action(c,'撤銷',async()=>{await rpc('admin_revoke_invite_code',{p_invite_code_id:r.id,p_reason:askReason()});await adminCodes();});});if(currentProfile?.role==='L5'&&managementPermissions.has('invite.create'))$('modalBody').prepend(makeButton('直接建立邀請碼',adminCreateCode));}
+async function openApprovedMembershipApplications(member, search) {
+  const rows = await rpc('admin_get_approved_membership_applications', {p_user_id:member.id});
+  openModal('原始會員申請', '<div class="form-actions" id="membershipHistoryActions"></div><div id="membershipHistory"></div>');
+  $('membershipHistoryActions').append(makeButton('返回會員管理', () => adminMembers(search)));
+  const root = $('membershipHistory');
+  communityText(root, 'h3', [member.member_no, member.display_name].filter(Boolean).join('｜'));
+  if (!rows.length) {
+    communityText(root, 'p', '查無已核准的申請資料。部分舊帳號可能沒有原始申請。');
+    return;
+  }
+  const agreement = value => value == null ? '未記錄' : value ? '已同意' : '未同意';
+  for (const row of rows) {
+    const card = document.createElement('section');
+    card.className = 'feature-card';
+    root.append(card);
+    const reviewer = [row.reviewer_member_no, row.reviewer_display_name].filter(Boolean).join('｜');
+    const fields = [
+      ['申請理由', row.reason],
+      ['參與經驗', row.participation_experience],
+      ['同意社群規範', agreement(row.community_rules_agreement)],
+      ['認同基地價值', agreement(row.taiwan_values_agreement)],
+      ['申請時間', row.created_at && displayValue('created_at', row.created_at)],
+      ['核准時間', row.reviewed_at && displayValue('reviewed_at', row.reviewed_at)],
+      ['審核人', reviewer],
+      ['審核備註', row.review_note]
+    ];
+    for (const [label, value] of fields) {
+      communityText(card, 'p', label + '：' + (value || '—')).style.whiteSpace = 'pre-wrap';
+    }
+  }
+}
+
 async function adminMembers(search=''){
  if(!managementPermissions.has('member.view'))throw Error('無管理權限');
  await showRows('會員管理',()=>query('profiles','*',q=>{q=q.order('member_no');return search?q.eq('member_no',search):q;}),(r,c)=>{
+ if(currentProfile?.role==='L5'&&currentProfile.member_no==='000001'&&currentProfile.status==='active'){
+  c.append(makeButton('查看原始申請',()=>openApprovedMembershipApplications(r,search)));
+ }
  if(currentProfile?.role==='L5'&&r.id!==currentUser.id&&['L1','L2','L3','L4'].includes(r.role)&&r.status==='active'){
  const select=document.createElement('select');select.setAttribute('aria-label','新會員等級');for(const role of ['L1','L2','L3','L4']){const o=document.createElement('option');o.value=role;o.textContent=role;select.append(o);}select.value=r.role;c.append(select);action(c,'儲存角色',async()=>{if(select.value===r.role)throw Error('請選擇不同等級');await rpc('admin_change_member_role',{p_user_id:r.id,p_new_role:select.value,p_reason:askReason()});await adminMembers(search);});
  }else{const p=document.createElement('p');p.textContent='角色調整僅限 L5 管理員操作其他已啟用的 L1–L4 會員。';c.append(p);}
